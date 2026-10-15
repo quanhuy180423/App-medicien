@@ -1,0 +1,17 @@
+//
+//  MedicineApp.swift
+//  Medicine
+//
+//  Created by Trịnh Quang Huy on 15/10/26.
+//
+
+import SwiftUI
+
+@main
+struct MedicineApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}
