@@ -6,7 +6,7 @@ import SwiftData
 struct MedicineApp: App {
     var body: some Scene {
         WindowGroup {
-            SpikeRootView()
+            RootView()
                 .task { DemoSeed.seedIfRequested(context: AppModel.container.mainContext) }
         }
         .modelContainer(AppModel.container)

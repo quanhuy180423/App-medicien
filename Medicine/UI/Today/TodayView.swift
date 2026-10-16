@@ -1,0 +1,142 @@
+import MedicineCore
+import SwiftData
+import SwiftUI
+
+struct TodayView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppRouter.self) private var router
+    // Các @Query này làm view dựng lại khi dữ liệu đổi; `snapshot` đọc lại từ context.
+    @Query private var meds: [Medication]
+    @Query private var records: [IntakeRecord]
+    @Query private var snoozes: [DoseSnooze]
+
+    var body: some View {
+        NavigationStack {
+            TimelineView(.everyMinute) { timeline in
+                content(now: timeline.date)
+            }
+            .background(Color.bg)
+            .navigationTitle("Hôm nay")
+        }
+    }
+
+    private func content(now: Date) -> some View {
+        _ = (records.count, snoozes.count)
+        let snap = DoseService(context: modelContext).snapshot(meds: meds)
+        let today = DayStamp(now, calendar: snap.calendar)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(dateText(now, calendar: snap.calendar)).font(.title2).foregroundStyle(Color.ink2)
+                if meds.isEmpty {
+                    emptyState
+                } else {
+                    featuredCard(snap, today: today, now: now)
+                    ForEach(lowStock(snap, now: now), id: \.id) { lowStockCard($0, snap: snap, now: now) }
+                    scheduleTable(snap, today: today, now: now)
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    // MARK: - Pieces
+
+    private var emptyState: some View {
+        VStack(spacing: 20) {
+            Text("Chưa có đơn thuốc nào").font(.title.weight(.bold)).padding(.top, 40)
+            BigButton(title: "Thêm đơn thuốc", icon: "plus") {} // Task 11 nối luồng tạo đơn.
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func featuredCard(_ snap: Snapshot, today: DayStamp, now: Date) -> some View {
+        if let key = snap.featured(now: now), let status = snap.status(of: key, now: now) {
+            let pending = snap.scheduledMeds(at: key, now: now).filter { m in
+                !snap.intakes.contains { $0.medID == m.id && $0.key == key }
+            }
+            Card {
+                photos(pending)
+                Text("Tiếp theo · \(pending.count) loại thuốc").font(.title3).foregroundStyle(Color.ink2)
+                Text("\(key.slot.title) · \(snap.times[key.slot].text)").font(.title.weight(.bold))
+                StatusLabel(status: status, slot: key.slot)
+                switch status {
+                case .due, .snoozed: BigButton(title: "Uống ngay") { router.presentedDose = key }
+                case .partial: BigButton(title: "Uống nốt") { router.presentedDose = key }
+                default: EmptyView()
+                }
+            }
+        } else if !snap.keys(on: today, now: now).isEmpty {
+            let allTaken = snap.keys(on: today, now: now).allSatisfy { if case .taken = snap.status(of: $0, now: now) { true } else { false } }
+            Card {
+                Label(allTaken ? "Hôm nay đã uống xong" : "Hôm nay đã hết cữ", systemImage: allTaken ? "checkmark.circle" : "moon.stars")
+                    .font(.title2.weight(.bold)).foregroundStyle(allTaken ? Color.okGreen : Color.ink2)
+                if let next = snap.keys(on: today.adding(days: 1, calendar: snap.calendar), now: now).first {
+                    Text("Ngày mai: \(next.slot.title) · \(snap.times[next.slot].text)").font(.title3).foregroundStyle(Color.ink2)
+                }
+            }
+        }
+    }
+
+    /// Tối đa 3 ảnh vừa khung; nhiều hơn thì cuộn ngang.
+    @ViewBuilder
+    private func photos(_ plans: [MedPlan]) -> some View {
+        let tile = { (m: MedPlan) in MedPhoto(data: medication(m.id)?.photo, label: name(m.id)) }
+        if plans.count <= 3 {
+            HStack(spacing: 8) { ForEach(plans) { tile($0) } }.frame(height: 200)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { ForEach(plans) { tile($0).frame(width: 160) } }
+            }
+            .frame(height: 200)
+        }
+    }
+
+    private func lowStock(_ snap: Snapshot, now: Date) -> [MedPlan] {
+        let limit = AppSettings.load().lowStockDays
+        return snap.meds.filter { snap.daysCovered($0, now: now) <= limit }
+    }
+
+    private func lowStockCard(_ plan: MedPlan, snap: Snapshot, now: Date) -> some View {
+        let days = snap.daysCovered(plan, now: now)
+        return Card {
+            Label(days == 0 ? "\(name(plan.id)) đã hết thuốc" : "\(name(plan.id)) chỉ còn đủ \(days) ngày",
+                  systemImage: "exclamationmark.triangle.fill")
+                .font(.title2.weight(.bold)).foregroundStyle(Color.waitAmber)
+            if let end = snap.lastCoveredDay(plan, now: now) {
+                Text("Đủ đến ngày \(dayText(end)). Mua thêm rồi chụp để cộng vào.").font(.title3).foregroundStyle(Color.ink2)
+            }
+        }
+        // Task 9: chạm thẻ mở chi tiết thuốc.
+    }
+
+    private func scheduleTable(_ snap: Snapshot, today: DayStamp, now: Date) -> some View {
+        let keys = snap.keys(on: today, now: now)
+        return VStack(spacing: 0) {
+            ForEach(Array(keys.enumerated()), id: \.element) { i, key in
+                if i > 0 { Divider().overlay(Color.divider).padding(.leading, 16) }
+                HStack {
+                    Text(key.slot.title).font(.title2.weight(.semibold))
+                    Spacer()
+                    if let status = snap.status(of: key, now: now) { StatusLabel(status: status, slot: key.slot) }
+                }
+                .padding(16)
+            }
+        }
+        .background(.white, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    // MARK: - Helpers
+
+    private func medication(_ id: UUID) -> Medication? { meds.first { $0.id == id } }
+
+    private func name(_ id: UUID) -> String {
+        guard let med = medication(id) else { return "Thuốc" }
+        return med.displayName(index: med.prescription?.meds.firstIndex(of: med) ?? 0)
+    }
+
+    private func dateText(_ date: Date, calendar: Calendar) -> String {
+        let weekdays = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"]
+        return weekdays[calendar.component(.weekday, from: date) - 1] + ", " + dayText(DayStamp(date, calendar: calendar))
+    }
+}

@@ -1,0 +1,129 @@
+import MedicineCore
+import SwiftUI
+
+extension Color {
+    init(hex: UInt) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+    static let bg = Color(hex: 0xF7F1E8)
+    static let ink = Color(hex: 0x241C16)
+    static let ink2 = Color(hex: 0x5E5148)
+    static let accent = Color(hex: 0xB4532A)
+    static let accentPressed = Color(hex: 0x96431F)
+    static let okGreen = Color(hex: 0x2E7D4F)
+    static let okGreenBg = Color(hex: 0xE3F1E7)
+    static let waitAmber = Color(hex: 0x8A5300)
+    static let divider = Color(hex: 0xEDE4D8)
+}
+
+private struct PressedAccentStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? Color.accentPressed : Color.accent, in: Capsule())
+    }
+}
+
+struct BigButton: View {
+    let title: String
+    var icon: String?
+    let action: () -> Void
+
+    init(title: String, icon: String? = nil, action: @escaping () -> Void) {
+        self.title = title
+        self.icon = icon
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let icon { Image(systemName: icon) }
+                Text(title)
+            }
+            .font(.title2.weight(.bold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 68)
+        }
+        .buttonStyle(PressedAccentStyle())
+    }
+}
+
+struct LinkButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(title, action: action)
+            .font(.title2.weight(.semibold))
+            .foregroundStyle(Color.accent)
+            .frame(maxWidth: .infinity, minHeight: 56)
+    }
+}
+
+struct Card<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) { content }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white, in: RoundedRectangle(cornerRadius: 24))
+    }
+}
+
+/// Ảnh thuốc; chưa có ảnh thì hiện ô màu cố định theo nhãn kèm biểu tượng và nhãn.
+struct MedPhoto: View {
+    let data: Data?
+    let label: String
+    var radius: CGFloat = 18
+
+    private static let tints = [0xD9C7E8, 0xF3D9B1, 0xC9E2D3, 0xC8D8EC].map { Color(hex: UInt($0)) }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius)
+        if let data, let image = UIImage(data: data) {
+            Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }
+                .clipShape(shape)
+                .accessibilityLabel(label)
+        } else {
+            let tint = Self.tints[label.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.tints.count]
+            shape.fill(tint.gradient)
+                .overlay {
+                    VStack(spacing: 6) {
+                        Image(systemName: "pills.fill").font(.largeTitle)
+                        Text(label).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(Color.ink.opacity(0.55))
+                    .padding(8)
+                }
+        }
+    }
+}
+
+struct StatusLabel: View {
+    let status: DoseStatus
+    let slot: Slot
+
+    var body: some View {
+        let (icon, text, color): (String, String, Color) = switch status {
+        case .taken(let at): ("checkmark.circle", "Đã uống lúc \(hmm(at))", .okGreen)
+        case .due: ("bell", "Đến giờ uống", .accent)
+        case .snoozed(let until): ("clock", "Nhắc lại lúc \(hmm(until))", .waitAmber)
+        case .partial(let taken, let of): ("circle.lefthalf.filled", "Đã uống \(taken) trên \(of) loại", .waitAmber)
+        case .missed: ("xmark.circle", "Bỏ lỡ", .ink2)
+        case .notYet: ("circle", AppSettings.load().times[slot].text, .ink2)
+        }
+        Label(text, systemImage: icon)
+            .font(.title3.weight(.bold))
+            .foregroundStyle(color)
+    }
+}
+
+/// "8:05", không đệm số 0 ở giờ.
+func hmm(_ date: Date) -> String {
+    let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+    return TimeOfDay(hour: c.hour!, minute: c.minute!).text
+}
+
+/// "16 tháng 10"
+func dayText(_ day: DayStamp) -> String { "\(day.day) tháng \(day.month)" }
