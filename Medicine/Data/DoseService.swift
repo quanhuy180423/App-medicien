@@ -39,11 +39,12 @@ final class DoseService {
     func confirm(_ key: DoseKey, medIDs: [UUID], at: Date = .now) {
         var seen = Set<UUID>()
         let unique = medIDs.filter { seen.insert($0).inserted }
-        let toRecord = snapshot().medIDsToRecord(unique, at: key)
-        let meds = (try? context.fetch(FetchDescriptor<Medication>())) ?? []
-        for id in toRecord {
-            guard let med = meds.first(where: { $0.id == id }) else { continue }
-            context.insert(IntakeRecord(medID: id, key: key, takenAt: at, pills: med.plan().pills(at: key.slot)))
+        // Đọc lỗi thì không ghi: bộ lọc chống xác nhận hai lần cần đủ ghi nhận cũ.
+        let snap: Snapshot
+        do { snap = try loadSnapshot() } catch { return Self.report("confirm fetch failed", error) }
+        for id in snap.medIDsToRecord(unique, at: key) {
+            guard let plan = snap.meds.first(where: { $0.id == id }) else { continue }
+            context.insert(IntakeRecord(medID: id, key: key, takenAt: at, pills: plan.pills(at: key.slot)))
         }
         deleteSnoozes(key)
         deleteSkips(key) // bỏ qua cũ không còn đúng khi đã uống

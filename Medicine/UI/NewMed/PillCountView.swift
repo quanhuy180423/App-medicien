@@ -95,7 +95,13 @@ struct PillCountView: View {
         }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { image in
-                if let jpeg = image.jpegData(compressionQuality: 1) { Task { await add(jpeg) } }
+                let generation = draft.generation
+                Task {
+                    // Mã hoá ảnh gốc ngoài luồng chính.
+                    if let jpeg = await Task.detached(operation: { image.jpegData(compressionQuality: 1) }).value {
+                        await add(jpeg, generation: generation)
+                    }
+                }
             }
             .ignoresSafeArea()
         }
@@ -187,21 +193,23 @@ struct PillCountView: View {
 
     private func load(_ item: PhotosPickerItem?) {
         guard let item else { return }
+        let generation = draft.generation
         Task {
             let data = try? await item.loadTransferable(type: Data.self)
             // Bỏ chọn ngay, không đợi đếm xong: đợi thì chọn lại đúng ảnh đó sẽ không có tác dụng.
             pickedItem = nil
             addItem = nil
-            if let data { await add(data) } else { loadFailed = true }
+            if let data { await add(data, generation: generation) } else { loadFailed = true }
         }
     }
 
-    private func add(_ data: Data) async {
+    /// `generation` lấy lúc mẹ chọn ảnh: bấm "Chụp lại" trong lúc chờ thì ảnh cũ không được thêm vào.
+    private func add(_ data: Data, generation: Int) async {
         guard let jpeg = await Task.detached(operation: { downscaledJPEG(data) }).value else { loadFailed = true; return }
+        guard draft.generation == generation else { return }
         draft.photos.append(jpeg)
         draft.boxes.append([])
         let index = draft.photos.count - 1
-        let generation = draft.generation
         counting += 1
         defer { counting -= 1 }
         let boxes = (try? await Task.detached { () -> [CGRect] in

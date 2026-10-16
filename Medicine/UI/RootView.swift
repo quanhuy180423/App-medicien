@@ -35,7 +35,7 @@ struct RootView: View {
             Tab("Hôm nay", systemImage: "calendar") { TodayView() }
             Tab("Tủ thuốc", systemImage: "cross.case") { CabinetView() }
                 .badge(hasLowStock ? Text("") : nil)
-            Tab("Lịch sử", systemImage: "clock") { Text("Lịch sử") }
+            Tab("Lịch sử", systemImage: "clock") { HistoryView() }
         }
         .tint(.accent)
         .foregroundStyle(Color.ink)

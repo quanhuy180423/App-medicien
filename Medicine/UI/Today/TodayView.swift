@@ -11,8 +11,6 @@ struct TodayView: View {
     @Query private var records: [IntakeRecord]
     @Query private var snoozes: [DoseSnooze]
     @Environment(\.openURL) private var openURL
-    /// Cữ chờ hộp "Bấm nhầm"; `skipped` chọn huỷ bỏ qua thay vì huỷ ghi nhận uống.
-    @State private var undo: (key: DoseKey, skipped: Bool)?
     // Chỉ để Hôm nay dựng lại khi Cài đặt đổi (giờ cữ, ngày báo sắp hết).
     @AppStorage("appSettings") private var settingsBlob: Data?
     @State private var adding = false
@@ -32,18 +30,6 @@ struct TodayView: View {
             }
             .navigationDestination(for: Medication.self) { MedicationDetailView(med: $0) }
             .fullScreenCover(isPresented: $adding) { NewMedFlow() }
-            .confirmationDialog(undo?.skipped == true ? "Cữ này đã bỏ qua" : "Cữ này đã uống rồi",
-                                isPresented: Binding(get: { undo != nil }, set: { if !$0 { undo = nil } }),
-                                titleVisibility: .visible, presenting: undo) { u in
-                if u.skipped {
-                    Button("Bấm nhầm, chưa bỏ qua", role: .destructive) { DoseService(context: modelContext).unskip(u.key) }
-                } else {
-                    Button("Bấm nhầm, chưa uống", role: .destructive) { DoseService(context: modelContext).undo(u.key) }
-                }
-            } message: { u in
-                Text(u.skipped ? "Huỷ ghi nhận bỏ qua cữ \(u.key.slot.title.lowercased())."
-                               : "Xoá ghi nhận cữ \(u.key.slot.title.lowercased()) và trả lại số viên.")
-            }
         }
         .task { for await state in AlarmManager.shared.authorizationUpdates { alarmAuth = state } }
     }
@@ -61,7 +47,7 @@ struct TodayView: View {
                 } else {
                     featuredCard(snap, today: today, now: now)
                     ForEach(lowStock(snap, now: now), id: \.id) { lowStockCard($0, snap: snap, now: now) }
-                    scheduleTable(snap, today: today, now: now)
+                    DoseTable(snap: snap, keys: snap.keys(on: today, now: now), now: now, meds: meds)
                 }
             }
             .padding(16)
@@ -142,31 +128,6 @@ struct TodayView: View {
         }
     }
 
-    private func scheduleTable(_ snap: Snapshot, today: DayStamp, now: Date) -> some View {
-        let keys = snap.keys(on: today, now: now)
-        return VStack(spacing: 0) {
-            ForEach(Array(keys.enumerated()), id: \.element) { i, key in
-                if i > 0 { Divider().overlay(Color.divider).padding(.leading, 16) }
-                let status = snap.status(of: key, now: now)
-                let row = HStack {
-                    Text(key.slot.title).font(.title2.weight(.semibold))
-                    Spacer()
-                    if let status {
-                        StatusLabel(status: status, slot: key.slot, short: true, retrying: snap.ringNumber(of: key, now: now) >= 2)
-                    }
-                }
-                .padding(16)
-                .contentShape(Rectangle())
-                switch status {
-                case .taken, .partial: Button { undo = (key, false) } label: { row }.buttonStyle(.plain)
-                case .skipped: Button { undo = (key, true) } label: { row }.buttonStyle(.plain)
-                default: row
-                }
-            }
-        }
-        .background(.white, in: RoundedRectangle(cornerRadius: 20))
-    }
-
     // MARK: - Helpers
 
     private func medication(_ id: UUID) -> Medication? { meds.first { $0.id == id } }
@@ -176,8 +137,5 @@ struct TodayView: View {
         return med.displayName(index: med.prescription?.meds.firstIndex(of: med) ?? 0)
     }
 
-    private func dateText(_ date: Date, calendar: Calendar) -> String {
-        let weekdays = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"]
-        return weekdays[calendar.component(.weekday, from: date) - 1] + ", " + dayText(DayStamp(date, calendar: calendar))
-    }
+    private func dateText(_ date: Date, calendar: Calendar) -> String { weekdayDayText(DayStamp(date, calendar: calendar), calendar: calendar) }
 }

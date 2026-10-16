@@ -69,6 +69,11 @@ extension Snapshot {
         }
     }
 
+    /// Ghi nhận ở cữ này của các thuốc trong snapshot.
+    public func intakes(at key: DoseKey) -> [Intake] {
+        meds.flatMap { index.byMed[$0.id]?[key] ?? [] }
+    }
+
     public func medIDsToRecord(_ requested: [UUID], at key: DoseKey) -> [UUID] {
         requested.filter { !index.has($0, at: key) }
     }

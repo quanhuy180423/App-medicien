@@ -120,9 +120,12 @@ struct StatusLabel: View {
     var short = false
     /// Cữ vẫn `.due` nhưng đang nhắc lại (lần nhắc ≥ 2, kể cả khi chuỗi nhắc đã hết): nhãn ngắn đọc "Chưa uống".
     var retrying = false
+    /// Lịch sử: cữ đã uống đủ mà có thuốc uống trễ thì đọc "Uống trễ 12:20".
+    var late = false
 
     var body: some View {
         let (icon, text, color): (String, String, Color) = switch status {
+        case .taken(let at) where late: ("clock", "Uống trễ \(hmm(at))", .waitAmber)
         case .taken(let at): ("checkmark.circle", short ? "Đã uống \(hmm(at))" : "Đã uống lúc \(hmm(at))", .okGreen)
         case .due where short && retrying: ("clock", "Chưa uống", .waitAmber)
         case .due: short ? ("bell", "Đến giờ", .accent) : ("bell", "Đến giờ uống", .accent)
@@ -148,3 +151,10 @@ func hmm(_ date: Date) -> String {
 
 /// "16 tháng 10"
 func dayText(_ day: DayStamp) -> String { "\(day.day) tháng \(day.month)" }
+
+/// "Thứ Ba, 13 tháng 10"
+func weekdayDayText(_ day: DayStamp, calendar: Calendar) -> String {
+    let weekdays = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"]
+    let weekday = calendar.component(.weekday, from: day.date(at: TimeOfDay(hour: 12, minute: 0), calendar: calendar))
+    return weekdays[weekday - 1] + ", " + dayText(day)
+}

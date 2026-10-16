@@ -5,6 +5,8 @@ import SwiftData
 enum DemoSeed {
     @MainActor
     static func seedIfRequested(context: ModelContext) {
+        // Bản Release không bao giờ xoá dữ liệu thật, kể cả khi có cờ -seedDemo.
+        #if DEBUG
         guard ProcessInfo.processInfo.arguments.contains("-seedDemo") else { return }
         do {
             try context.delete(model: Prescription.self)
@@ -47,5 +49,6 @@ enum DemoSeed {
         do { try context.save() } catch {
             DoseService.report("seed save failed", error)
         }
+        #endif
     }
 }

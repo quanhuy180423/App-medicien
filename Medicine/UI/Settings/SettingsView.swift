@@ -83,15 +83,20 @@ struct SettingsView: View {
     }
 
     private func timeSheet(_ slot: Slot) -> some View {
-        TimeSheet(slot: slot, initial: settings.times[slot]) { t in
-            change { s in
-                switch slot {
-                case .sang: s.times.sang = t
-                case .trua: s.times.trua = t
-                case .toi: s.times.toi = t
-                }
-            }
+        // Ruling V: giờ Tối là hạn của Sáng và Trưa, nên chỉ lưu khi Sáng < Trưa < Tối.
+        TimeSheet(slot: slot, initial: settings.times[slot], isValid: { times(slot, $0).isOrdered }) { t in
+            change { $0.times = times(slot, t) }
         } done: { editing = nil }
+    }
+
+    private func times(_ slot: Slot, _ t: TimeOfDay) -> SlotTimes {
+        var times = settings.times
+        switch slot {
+        case .sang: times.sang = t
+        case .trua: times.trua = t
+        case .toi: times.toi = t
+        }
+        return times
     }
 
     /// Hàng nút chọn một: mục đang chọn có nền cam, chữ trắng và dấu tích.
@@ -132,36 +137,48 @@ struct SettingsView: View {
 extension Slot: @retroactive Identifiable { public var id: String { rawValue } }
 
 /// Bảng chọn giờ: giữ giờ đang chọn trong state và chỉ lưu một lần khi đóng (nút "Xong" hoặc vuốt xuống),
-/// để mỗi nấc cuộn không lưu và đặt lại báo thức.
+/// để mỗi nấc cuộn không lưu và đặt lại báo thức. Giờ sai thứ tự thì không lưu, giữ giờ cũ.
 private struct TimeSheet: View {
     let slot: Slot
     let initial: TimeOfDay
+    let isValid: (TimeOfDay) -> Bool
     let commit: (TimeOfDay) -> Void
     let done: () -> Void
 
     @State private var picked: Date
 
-    init(slot: Slot, initial: TimeOfDay, commit: @escaping (TimeOfDay) -> Void, done: @escaping () -> Void) {
+    init(slot: Slot, initial: TimeOfDay, isValid: @escaping (TimeOfDay) -> Bool,
+         commit: @escaping (TimeOfDay) -> Void, done: @escaping () -> Void) {
         self.slot = slot
         self.initial = initial
+        self.isValid = isValid
         self.commit = commit
         self.done = done
         _picked = State(initialValue: Calendar.current.date(bySettingHour: initial.hour, minute: initial.minute, second: 0, of: .now)!)
     }
 
+    private var time: TimeOfDay {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: picked)
+        return TimeOfDay(hour: c.hour!, minute: c.minute!)
+    }
+
     var body: some View {
+        let ok = isValid(time)
         VStack(spacing: 8) {
             Text("Giờ cữ \(slot.title.lowercased())").font(.title.weight(.bold)).padding(.top, 24)
             DatePicker("Giờ cữ \(slot.title.lowercased())", selection: $picked, displayedComponents: .hourAndMinute)
                 .datePickerStyle(.wheel).labelsHidden()
-            BigButton(title: "Xong", action: done).padding(.horizontal, 16)
+            if !ok {
+                Label("Giờ cữ phải theo thứ tự Sáng, Trưa, Tối.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.title3.weight(.bold)).foregroundStyle(Color.danger)
+                    .padding(.horizontal, 16)
+            }
+            BigButton(title: "Xong", action: done).disabled(!ok).padding(.horizontal, 16)
         }
         .presentationDetents([.medium])
         .environment(\.locale, Locale(identifier: "en_GB")) // bánh xe 24 giờ, khớp "18:30"
         .onDisappear {
-            let c = Calendar.current.dateComponents([.hour, .minute], from: picked)
-            let t = TimeOfDay(hour: c.hour!, minute: c.minute!)
-            if t != initial { commit(t) }
+            if time != initial, isValid(time) { commit(time) }
         }
     }
 }
