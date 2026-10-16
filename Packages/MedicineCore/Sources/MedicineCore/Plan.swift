@@ -22,15 +22,22 @@ public struct ReminderRule: Hashable, Codable, Sendable {
 public struct MedPlan: Identifiable, Hashable, Sendable {
     public var id: UUID
     public var startDay: DayStamp
+    /// Cữ đầu tiên của lịch; nil thì bắt đầu từ Sáng của `startDay`.
+    public var startKey: DoseKey?
+    /// Cữ cuối cùng của lịch (gồm cả nó); nil thì không giới hạn.
+    public var endKey: DoseKey?
     /// Số viên mỗi cữ; cữ có giá trị < 1 coi như không uống.
     public var doses: [Slot: Int]
     /// Số viên ban đầu cộng mọi lần mua thêm.
     public var totalPills: Int
     public var spacing: Spacing
 
-    public init(id: UUID, startDay: DayStamp, doses: [Slot: Int], totalPills: Int, spacing: Spacing) {
+    public init(id: UUID, startDay: DayStamp, startKey: DoseKey? = nil, endKey: DoseKey? = nil,
+                doses: [Slot: Int], totalPills: Int, spacing: Spacing) {
         self.id = id
         self.startDay = startDay
+        self.startKey = startKey
+        self.endKey = endKey
         self.doses = doses
         self.totalPills = totalPills
         self.spacing = spacing
@@ -39,6 +46,11 @@ public struct MedPlan: Identifiable, Hashable, Sendable {
     public var slots: Set<Slot> { Set(doses.filter { $0.value >= 1 }.keys) }
 
     public func pills(at slot: Slot) -> Int { max(doses[slot] ?? 0, 0) }
+
+    public var effectiveStart: DoseKey { startKey ?? DoseKey(day: startDay, slot: .sang) }
+
+    /// Cữ nằm trong khoảng [đầu, cuối] của lịch (chưa xét thuốc có uống ở cữ đó hay không).
+    func contains(_ key: DoseKey) -> Bool { key >= effectiveStart && key <= (endKey ?? key) }
 }
 
 public struct Intake: Hashable, Sendable {
@@ -108,9 +120,11 @@ public struct Snapshot: Sendable {
         var last: DoseKey?
         for offset in 0..<Self.maxScanDays {
             let day = today.adding(days: offset, calendar: calendar)
-            guard day >= med.startDay else { continue }
+            guard day >= med.effectiveStart.day else { continue }
             for slot in Slot.allCases where med.slots.contains(slot) {
                 let k = DoseKey(day: day, slot: slot)
+                guard k >= med.effectiveStart else { continue }
+                if let end = med.endKey, k > end { return last }
                 // Cữ đã bỏ qua sẽ không bao giờ uống nên không giữ chỗ viên thuốc.
                 guard k.cutoff(times: times, calendar: calendar) > now, taken[k] == nil, !skips.contains(k) else { continue }
                 guard pills >= med.pills(at: slot) else { return last }
@@ -132,7 +146,7 @@ public struct Snapshot: Sendable {
     }
 
     public func isScheduled(_ med: MedPlan, at key: DoseKey, now: Date) -> Bool {
-        guard med.slots.contains(key.slot), key.day >= med.startDay else { return false }
+        guard med.slots.contains(key.slot), med.contains(key) else { return false }
         if index.has(med.id, at: key) { return true }
         if key.cutoff(times: times, calendar: calendar) <= now {
             if remaining(med) >= med.pills(at: key.slot) { return true }
@@ -141,5 +155,16 @@ public struct Snapshot: Sendable {
         }
         guard let last = lastCoveredKey(med, now: now) else { return false }
         return key <= last
+    }
+}
+
+extension Snapshot {
+    /// Mọi thuốc trong nhóm đã tới lúc bắt đầu mà không còn cữ nào phải uống. Tập rỗng hay thuốc không thấy thì chưa coi là hết.
+    public func isFinished(_ medIDs: Set<UUID>, now: Date) -> Bool {
+        guard !medIDs.isEmpty else { return false }
+        let found = meds.filter { medIDs.contains($0.id) }
+        return found.count == medIDs.count && found.allSatisfy {
+            now >= $0.effectiveStart.start(times: times, calendar: calendar) && lastCoveredKey($0, now: now) == nil
+        }
     }
 }
