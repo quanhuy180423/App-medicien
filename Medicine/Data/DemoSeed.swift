@@ -6,10 +6,12 @@ enum DemoSeed {
     @MainActor
     static func seedIfRequested(context: ModelContext) {
         guard ProcessInfo.processInfo.arguments.contains("-seedDemo") else { return }
-        try? context.delete(model: Prescription.self)
-        try? context.delete(model: Medication.self)
-        try? context.delete(model: IntakeRecord.self)
-        try? context.delete(model: DoseSnooze.self)
+        do {
+            try context.delete(model: Prescription.self)
+            try context.delete(model: Medication.self)
+            try context.delete(model: IntakeRecord.self)
+            try context.delete(model: DoseSnooze.self)
+        } catch { DoseService.report("seed wipe failed", error) }
 
         let cal = Calendar.current
         let now = Date.now
@@ -36,7 +38,7 @@ enum DemoSeed {
             }
         }
         do { try context.save() } catch {
-            assertionFailure("DemoSeed save failed: \(error)")
+            DoseService.report("seed save failed", error)
         }
     }
 }

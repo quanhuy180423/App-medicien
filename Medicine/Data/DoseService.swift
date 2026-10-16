@@ -42,7 +42,7 @@ final class DoseService {
 
     func undo(_ key: DoseKey) {
         let (day, slot) = (key.day.id, key.slot.rawValue)
-        try? context.delete(model: IntakeRecord.self, where: #Predicate { $0.dayID == day && $0.slotRaw == slot })
+        fetchAndDelete(FetchDescriptor<IntakeRecord>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot }))
         didChange()
     }
 
@@ -59,17 +59,23 @@ final class DoseService {
 
     /// Task 8 sẽ thêm đặt lại báo thức và thông báo sắp hết thuốc ở đây.
     func didChange() {
-        do { try context.save() } catch {
-            #if DEBUG
-            print("DoseService save failed: \(error)")
-            #endif
-            assertionFailure("DoseService save failed: \(error)")
-        }
+        do { try context.save() } catch { Self.report("save failed", error) }
     }
 
     private func deleteSnoozes(_ key: DoseKey) {
         let (day, slot) = (key.day.id, key.slot.rawValue)
-        try? context.delete(model: DoseSnooze.self, where: #Predicate { $0.dayID == day && $0.slotRaw == slot })
+        fetchAndDelete(FetchDescriptor<DoseSnooze>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot }))
+    }
+
+    private func fetchAndDelete<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) {
+        do { try context.fetch(descriptor).forEach(context.delete) } catch { Self.report("delete failed", error) }
+    }
+
+    static func report(_ what: String, _ error: Error) {
+        #if DEBUG
+        print("DoseService \(what): \(error)")
+        #endif
+        assertionFailure("DoseService \(what): \(error)")
     }
 
     private static func key(dayID: String, slotRaw: String) -> DoseKey? {
