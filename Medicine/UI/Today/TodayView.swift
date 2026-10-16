@@ -120,9 +120,10 @@ struct TodayView: View {
         snap.lowStockMeds(days: AppSettings.load().lowStockDays, now: now)
     }
 
+    @ViewBuilder
     private func lowStockCard(_ plan: MedPlan, snap: Snapshot, now: Date) -> some View {
         let days = snap.daysCovered(plan, now: now)
-        return Card {
+        let card = Card {
             Label(days == 0 ? "\(name(plan.id)) đã hết thuốc" : "\(name(plan.id)) chỉ còn đủ \(days) ngày",
                   systemImage: "exclamationmark.triangle.fill")
                 .font(.title2.weight(.bold)).foregroundStyle(Color.waitAmber)
@@ -130,7 +131,11 @@ struct TodayView: View {
                 Text("Đủ đến ngày \(dayText(end)). Mua thêm rồi chụp để cộng vào.").font(.title3).foregroundStyle(Color.ink2)
             }
         }
-        // Task 9: chạm thẻ mở chi tiết thuốc.
+        if let med = medication(plan.id) {
+            NavigationLink { MedicationDetailView(med: med) } label: { card }.buttonStyle(.plain)
+        } else {
+            card
+        }
     }
 
     private func scheduleTable(_ snap: Snapshot, today: DayStamp, now: Date) -> some View {

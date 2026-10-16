@@ -17,6 +17,9 @@ extension Color {
     /// Nền ô nhập giờ và nút chọn trong Cài đặt.
     static let field = Color(hex: 0xF1E9DE)
     static let waitAmber = Color(hex: 0x8A5300)
+    /// Hộp sắp hết thuốc trong Tủ thuốc.
+    static let lowBg = Color(hex: 0xFBEBCF)
+    static let lowInk = Color(hex: 0x7A4A00)
     static let divider = Color(hex: 0xEDE4D8)
 }
 

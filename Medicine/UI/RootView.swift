@@ -33,7 +33,7 @@ struct RootView: View {
     var body: some View {
         TabView {
             Tab("Hôm nay", systemImage: "calendar") { TodayView() }
-            Tab("Tủ thuốc", systemImage: "cross.case") { Text("Tủ thuốc") }
+            Tab("Tủ thuốc", systemImage: "cross.case") { CabinetView() }
                 .badge(hasLowStock ? Text("") : nil)
             Tab("Lịch sử", systemImage: "clock") { Text("Lịch sử") }
         }
