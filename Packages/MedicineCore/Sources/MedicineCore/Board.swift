@@ -1,13 +1,13 @@
 import Foundation
 
 public enum DoseStatus: Hashable, Sendable {
-    case notYet, due, snoozed(until: Date), taken(at: Date), partial(taken: Int, of: Int), missed
+    case notYet, due, snoozed(until: Date), taken(at: Date), partial(taken: Int, of: Int), skipped, missed
 
     /// Cữ còn cần người dùng xử lý.
     public var isOpenish: Bool {
         switch self {
         case .due, .snoozed, .partial: true
-        case .notYet, .taken, .missed: false
+        case .notYet, .taken, .skipped, .missed: false
         }
     }
 }
@@ -32,6 +32,7 @@ extension Snapshot {
         if taken == scheduled.count { return .taken(at: here.map(\.takenAt).max()!) }
         if taken > 0 { return .partial(taken: taken, of: scheduled.count) }
         if now < key.start(times: times, calendar: calendar) { return .notYet }
+        if skips.contains(key) { return .skipped }
         if now >= key.cutoff(times: times, calendar: calendar) { return .missed }
         if let until = snoozes[key], until > now { return .snoozed(until: until) }
         return .due
@@ -70,5 +71,26 @@ extension Snapshot {
     public func medIDsToRecord(_ requested: [UUID], at key: DoseKey) -> [UUID] {
         let done = Set(intakes.lazy.filter { $0.key == key }.map(\.medID))
         return requested.filter { !done.contains($0) }
+    }
+
+    /// Uống trễ: ghi nhận từ lúc lần nhắc đầu tiên đã trôi qua một khoảng `interval`.
+    public func isLate(_ intake: Intake) -> Bool {
+        intake.takenAt >= intake.key.start(times: times, calendar: calendar).addingTimeInterval(reminder.interval)
+    }
+
+    /// Các cữ có thuốc trong `days` ngày tính tới hôm nay: cữ đã kết thúc (đã uống, uống thiếu, bỏ qua, bỏ lỡ) vào `total`, chỉ uống đủ vào `taken`.
+    public func adherence(days: Int, now: Date) -> (taken: Int, total: Int) {
+        let today = DayStamp(now, calendar: calendar)
+        var taken = 0, total = 0
+        for back in 0..<max(days, 0) {
+            for key in keys(on: today.adding(days: -back, calendar: calendar), now: now) {
+                switch status(of: key, now: now) {
+                case .taken: taken += 1; total += 1
+                case .partial, .skipped, .missed: total += 1
+                default: break
+                }
+            }
+        }
+        return (taken, total)
     }
 }

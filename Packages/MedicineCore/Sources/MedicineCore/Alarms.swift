@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
 
-public let snoozeInterval: TimeInterval = 600
-public let followUpCount = 3
+@available(*, deprecated, message: "Dùng Snapshot.reminder.interval")
+public let snoozeInterval: TimeInterval = ReminderRule.standard.interval
 
 public struct AlarmOccurrence: Hashable, Sendable {
     public enum Kind: Hashable, Sendable { case main, followUp(Int), snooze }
@@ -34,9 +34,11 @@ extension DoseKey {
     }
 
     /// Tìm cữ của một báo thức đang reo: thử ngày chứa `fireDate` và ngày trước đó.
-    public static func resolve(alarmID: UUID, fireDate: Date, times: SlotTimes, calendar: Calendar) -> DoseKey? {
+    /// `maxRings` mặc định 5 là mức lớn nhất người dùng chọn được; chỉ cần ≥ giá trị đang dùng.
+    public static func resolve(alarmID: UUID, fireDate: Date, times: SlotTimes, calendar: Calendar,
+                               maxRings: Int = 5) -> DoseKey? {
         let today = DayStamp(fireDate, calendar: calendar)
-        let kinds: [AlarmOccurrence.Kind] = [.main, .snooze] + (1...followUpCount).map { .followUp($0) }
+        let kinds: [AlarmOccurrence.Kind] = [.main, .snooze] + (1...max(maxRings, 1)).map { .followUp($0) }
         for day in [today, today.adding(days: -1, calendar: calendar)] {
             for slot in Slot.allCases {
                 let key = DoseKey(day: day, slot: slot)
@@ -48,25 +50,46 @@ extension DoseKey {
 }
 
 extension Snapshot {
-    // ponytail: 3 ngày × 3 cữ × 4 lần reo là tối đa 36 báo thức; nếu AlarmKit giới hạn thấp hơn thì giảm `horizonDays`.
+    /// Chuỗi reo của cữ theo `reminder` và bản ghi hoãn mới nhất: các lần reo gốc tới lúc hoãn, rồi từ `until`.
+    fileprivate func ringChain(of key: DoseKey) -> [(date: Date, kind: AlarmOccurrence.Kind)] {
+        let cutoff = key.cutoff(times: times, calendar: calendar)
+        let step = reminder.interval
+        let until = snoozes[key]
+        var chain: [(date: Date, kind: AlarmOccurrence.Kind)] = []
+        var t = key.start(times: times, calendar: calendar)
+        var i = 0
+        while chain.count < reminder.maxRings, t < cutoff, until.map({ t <= $0.addingTimeInterval(-step) }) ?? true {
+            chain.append((t, i == 0 ? .main : .followUp(i)))
+            i += 1
+            t = t.addingTimeInterval(step)
+        }
+        guard var t = until else { return chain }
+        i = 0
+        while chain.count < reminder.maxRings, t < cutoff {
+            chain.append((t, i == 0 ? .snooze : .followUp(i)))
+            i += 1
+            t = t.addingTimeInterval(step)
+        }
+        return chain
+    }
+
+    public func ringTimes(of key: DoseKey) -> [Date] { ringChain(of: key).map(\.date) }
+
+    /// Số lần reo đã tới (`≤ now`); 0 khi chưa tới giờ cữ.
+    public func ringNumber(of key: DoseKey, now: Date) -> Int { ringTimes(of: key).filter { $0 <= now }.count }
+
+    // ponytail: 3 ngày × 3 cữ × maxRings (tối đa 5) = 45 báo thức; nếu AlarmKit giới hạn thấp hơn thì giảm `horizonDays`.
     public func alarmOccurrences(now: Date, horizonDays: Int = 3) -> [AlarmOccurrence] {
         let today = DayStamp(now, calendar: calendar)
         var result: [AlarmOccurrence] = []
         for offset in 0..<max(horizonDays, 0) {
             for key in keys(on: today.adding(days: offset, calendar: calendar), now: now) {
-                let base: Date, kind: AlarmOccurrence.Kind
-                switch (status(of: key, now: now), snoozes[key]) {
-                // Hoãn đã hết hạn mà chưa trả lời vẫn giữ chuỗi nhắc của nó, không quay về giờ cữ (đã qua).
-                case (.snoozed, let until?), (.due, let until?): (base, kind) = (until, .snooze)
-                case (.notYet, _), (.due, nil): (base, kind) = (key.start(times: times, calendar: calendar), .main)
+                switch status(of: key, now: now) {
+                case .notYet, .due, .snoozed: break
                 default: continue
                 }
-                let cutoff = key.cutoff(times: times, calendar: calendar)
-                for i in 0...followUpCount {
-                    let fire = base.addingTimeInterval(Double(i) * snoozeInterval)
-                    guard fire > now, fire < cutoff else { continue }
-                    let k: AlarmOccurrence.Kind = i == 0 ? kind : .followUp(i)
-                    result.append(AlarmOccurrence(id: key.alarmID(k, fireDate: fire), key: key, fireDate: fire, kind: k))
+                for (fire, kind) in ringChain(of: key) where fire > now {
+                    result.append(AlarmOccurrence(id: key.alarmID(kind, fireDate: fire), key: key, fireDate: fire, kind: kind))
                 }
             }
         }

@@ -17,7 +17,11 @@ func key(_ day: Int, _ slot: Slot) -> DoseKey {
 }
 
 /// Thuốc thử: `start` là ngày trong tháng 10/2026.
+func med(start: Int, doses: [Slot: Int], total: Int, spacing: Spacing = .standard) -> MedPlan {
+    MedPlan(id: UUID(), startDay: DayStamp(oct(start, 12, 0), calendar: vnCal), doses: doses,
+            totalPills: total, spacing: spacing)
+}
+
 func med(start: Int, slots: Set<Slot>, ppd: Int = 1, total: Int, spacing: Spacing = .standard) -> MedPlan {
-    MedPlan(id: UUID(), startDay: DayStamp(oct(start, 12, 0), calendar: vnCal), slots: slots,
-            pillsPerDose: ppd, totalPills: total, spacing: spacing)
+    med(start: start, doses: Dictionary(uniqueKeysWithValues: slots.map { ($0, ppd) }), total: total, spacing: spacing)
 }

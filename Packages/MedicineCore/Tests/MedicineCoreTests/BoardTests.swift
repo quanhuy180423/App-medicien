@@ -3,7 +3,7 @@ import Testing
 @testable import MedicineCore
 
 private func take(_ m: MedPlan, _ k: DoseKey, at: Date) -> Intake {
-    Intake(medID: m.id, key: k, takenAt: at, pills: m.pillsPerDose)
+    Intake(medID: m.id, key: k, takenAt: at, pills: m.pills(at: k.slot))
 }
 
 private func snap(_ meds: [MedPlan], _ intakes: [Intake] = [], snoozes: [DoseKey: Date] = [:],

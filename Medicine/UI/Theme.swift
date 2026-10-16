@@ -118,6 +118,7 @@ struct StatusLabel: View {
         case .due: ("bell", "Đến giờ uống", .accent)
         case .snoozed(let until): ("clock", "Nhắc lại lúc \(hmm(until))", .waitAmber)
         case .partial(let taken, let of): ("circle.lefthalf.filled", "Đã uống \(taken) trên \(of) loại", .waitAmber)
+        case .skipped: ("xmark.circle", "Bỏ qua", .ink2) // Task 10: đỏ theo spec v3
         case .missed: ("xmark.circle", "Bỏ lỡ", .ink2)
         case .notYet: ("circle", featured ? "Chưa đến giờ" : AppSettings.load().times[slot].text, .ink2)
         }
