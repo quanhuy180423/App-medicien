@@ -39,8 +39,9 @@ struct GroupDetailView: View {
         let now = Date.now
         let course = group.currentCourse
         let courseMeds = course?.meds ?? []
-        let snap = DoseService(context: modelContext).snapshot(meds: courseMeds)
-        let lowIDs = Set(snap.lowStockMeds(days: AppSettings.load().lowStockDays, now: now).map(\.id))
+        let service = DoseService(context: modelContext)
+        let snap = service.snapshot(meds: courseMeds)
+        let lowIDs = Set(service.lowStockMeds(snap, now: now).map(\.id))
         let ids = Set(courseMeds.map(\.id))
         let hasIntakes = records.contains { ids.contains($0.medID) }
         return ScrollView {
@@ -76,7 +77,7 @@ struct GroupDetailView: View {
             .padding(16)
         }
         .background(Color.bg)
-        // Đợt đã đóng (tự đóng khi hết thuốc, hay Task 4 kết thúc): không còn thêm thuốc được, về danh sách.
+        // Đợt đã đóng (tự đóng khi hết thuốc, hay bấm kết thúc): không còn thêm thuốc được, về danh sách.
         .onChange(of: group.isActive, initial: true) { _, active in if !active { dismiss() } }
         .navigationBarBackButtonHidden()
         .toolbar {
@@ -140,10 +141,10 @@ struct GroupDetailView: View {
         reason == .cured ? "Mẹ đã khỏi bệnh, cất nhóm \(group.name) vào Lịch sử?" : "Ngưng uống nhóm \(group.name) và cất vào Lịch sử?"
     }
 
-    /// Đóng đợt rồi mở Chấm điểm ở gốc (Chi tiết nhóm tự quay về khi nhóm không còn đang dùng).
+    /// Đóng đợt rồi mở Chấm điểm ở gốc (Chi tiết nhóm tự quay về khi nhóm không còn đang dùng); đợt chưa bắt đầu thì không chấm.
     private func end(_ course: Course, _ reason: CourseEnd) {
         guard course.isOpen else { return }
         DoseService(context: modelContext).endCourse(course, reason: reason)
-        if !course.isOpen { router.ratingCourse = course }
+        if !course.isOpen, !course.ratingDismissed { router.ratingCourse = course }
     }
 }

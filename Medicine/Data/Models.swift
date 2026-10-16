@@ -16,11 +16,14 @@ final class Prescription {
         self.createdAt = createdAt
     }
 
-    /// Đợt có ngày bắt đầu muộn nhất.
-    var currentCourse: Course? { courses.max { $0.startDate < $1.startDate } }
+    /// Đợt đang mở; không có thì đợt kết thúc muộn nhất. Không theo ngày bắt đầu: "Dùng lại" trước ngày bắt đầu của đợt cũ
+    /// tạo đợt mới bắt đầu sớm hơn.
+    var currentCourse: Course? {
+        courses.first(where: \.isOpen) ?? courses.max { ($0.endDate ?? .distantPast) < ($1.endDate ?? .distantPast) }
+    }
 
-    /// Nhóm đang dùng: đợt mới nhất chưa kết thúc.
-    var isActive: Bool { currentCourse?.isOpen == true }
+    /// Nhóm đang dùng: có đợt chưa kết thúc.
+    var isActive: Bool { courses.contains(where: \.isOpen) }
 }
 
 enum CourseEnd: String {

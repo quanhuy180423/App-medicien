@@ -5,14 +5,14 @@ import UserNotifications
 enum LowStockNotifier {
     private static let prefix = "lowstock-"
 
-    /// Thay mọi thông báo "lowstock-<medID>" bằng lịch mới theo `lowStockNotifyDate`.
-    static func refresh(snapshot: Snapshot, thresholdDays: Int, names: [UUID: String]) async {
+    /// Thay mọi thông báo "lowstock-<medID>" bằng lịch mới theo `lowStockNotifyDate`; thuốc trong `excluding` không báo.
+    static func refresh(snapshot: Snapshot, thresholdDays: Int, names: [UUID: String], excluding: Set<UUID>) async {
         let center = UNUserNotificationCenter.current()
         let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
         center.removePendingNotificationRequests(withIdentifiers: old)
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
 
-        for med in snapshot.meds {
+        for med in snapshot.meds where !excluding.contains(med.id) {
             guard let date = snapshot.lowStockNotifyDate(med, now: .now, thresholdDays: thresholdDays) else { continue }
             let content = UNMutableNotificationContent()
             content.title = "Sắp hết thuốc"

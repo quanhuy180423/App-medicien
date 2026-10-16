@@ -27,8 +27,8 @@ struct RootView: View {
 
     private var hasLowStock: Bool {
         _ = (meds.count, records.count, courses.count, settingsBlob)
-        return !DoseService(context: modelContext).snapshot()
-            .lowStockMeds(days: AppSettings.load().lowStockDays, now: .now).isEmpty
+        let service = DoseService(context: modelContext)
+        return !service.lowStockMeds(service.snapshot(), now: .now).isEmpty
     }
 
     var body: some View {

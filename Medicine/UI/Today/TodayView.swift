@@ -122,7 +122,7 @@ struct TodayView: View {
     }
 
     private func lowStock(_ snap: Snapshot, now: Date) -> [MedPlan] {
-        snap.lowStockMeds(days: AppSettings.load().lowStockDays, now: now)
+        DoseService(context: modelContext).lowStockMeds(snap, now: now)
     }
 
     @ViewBuilder
@@ -148,10 +148,7 @@ struct TodayView: View {
 
     private func medication(_ id: UUID) -> Medication? { meds.first { $0.id == id } }
 
-    private func name(_ id: UUID) -> String {
-        guard let med = medication(id) else { return "Thuốc" }
-        return med.displayName(index: med.prescription?.meds.firstIndex(of: med) ?? 0)
-    }
+    private func name(_ id: UUID) -> String { medication(id)?.shownName ?? "Thuốc" }
 
     private func dateText(_ date: Date, calendar: Calendar) -> String { weekdayDayText(DayStamp(date, calendar: calendar), calendar: calendar) }
 }

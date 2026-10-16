@@ -12,7 +12,10 @@ struct PastGroupDetailView: View {
 
     var body: some View {
         _ = courses.count
-        let ordered = group.courses.sorted { $0.startDate > $1.startDate }
+        // Đợt đang mở trước, rồi kết thúc muộn nhất; không theo ngày bắt đầu (xem `currentCourse`).
+        let ordered = group.courses.sorted {
+            $0.isOpen != $1.isOpen ? $0.isOpen : ($0.endDate ?? .distantPast) > ($1.endDate ?? .distantPast)
+        }
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(group.name).font(.largeTitle.weight(.bold))

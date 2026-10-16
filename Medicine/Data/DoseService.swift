@@ -58,15 +58,40 @@ final class DoseService {
     }
 
     /// Xoá ghi nhận của cả cữ; có `medIDs` thì chỉ xoá ghi nhận của các thuốc đó.
-    func undo(_ key: DoseKey, medIDs: [UUID]? = nil) {
+    /// Đợt tự đóng vì cữ vừa xoá mà nay còn cữ phải uống thì mở lại; đợt kết thúc bằng tay không bao giờ mở lại.
+    func undo(_ key: DoseKey, medIDs: [UUID]? = nil, now: Date = .now) {
         let (day, slot) = (key.day.id, key.slot.rawValue)
         var descriptor = FetchDescriptor<IntakeRecord>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot })
         if let medIDs {
             let ids = Set(medIDs)
             descriptor = FetchDescriptor<IntakeRecord>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot && ids.contains($0.medID) })
         }
-        fetchAndDelete(descriptor)
+        let removed: [IntakeRecord]
+        do { removed = try context.fetch(descriptor) } catch { return Self.report("undo fetch failed", error) }
+        let affected = Set(removed.map(\.medID))
+        removed.forEach(context.delete)
+        do { try context.save() } catch { Self.report("undo save failed", error) }
+        reopenAutoClosed(medIDs: affected, now: now)
         didChange()
+    }
+
+    private func reopenAutoClosed(medIDs: Set<UUID>, now: Date) {
+        let meds: [Medication]
+        do { meds = try context.fetch(FetchDescriptor<Medication>(predicate: #Predicate { medIDs.contains($0.id) })) } catch {
+            return Self.report("reopen fetch failed", error)
+        }
+        // Nhóm đã có đợt mở khác ("Dùng lại") thì không mở thêm: hai đợt mở là uống hai lần.
+        for course in Set(meds.compactMap(\.course)) where course.autoClosed && !course.isOpen && course.group?.isActive != true {
+            // Xét như đợt còn mở: bỏ cữ kết thúc mà `endDate` đặt cho từng thuốc.
+            guard var snap = try? loadSnapshot(meds: course.meds) else { continue }
+            snap.meds = snap.meds.map { var plan = $0; plan.endKey = nil; return plan }
+            guard !snap.isFinished(Set(course.meds.map(\.id)), now: now) else { continue }
+            course.endDate = nil
+            course.endReasonRaw = nil
+            course.autoClosed = false
+            course.rating = nil
+            course.ratingDismissed = false
+        }
     }
 
     /// Chỉ hoãn cữ còn chờ và còn lần nhắc; `stop(id:)` có thể chạy SnoozeIntent cho cữ vừa uống xong.
@@ -168,6 +193,8 @@ final class DoseService {
     /// Đợt đã kết thúc thì không đổi; thuốc của đợt dừng ở cữ cuối cùng đã tới giờ lúc `at`.
     func endCourse(_ course: Course, reason: CourseEnd, at: Date = .now) {
         guard close(course, reason: reason, at: at) else { return }
+        // Đợt chưa tới ngày bắt đầu thì chưa uống gì để chấm.
+        if at < course.startDate { course.ratingDismissed = true }
         didChange()
     }
 
@@ -216,7 +243,7 @@ final class DoseService {
     /// Nhóm đang dùng thì không mở thêm đợt: trả lại đợt đang mở để không bao giờ có hai đợt mở.
     func reuse(_ group: Prescription, doses: Int, perDay: Int, now: Date = .now) -> Course {
         precondition(doses >= 1, "doses must be >= 1")
-        if let open = group.currentCourse, open.isOpen {
+        if let open = group.courses.first(where: \.isOpen) {
             Self.report("reuse of an active group", group.name)
             return open
         }
@@ -251,6 +278,16 @@ final class DoseService {
         return all.filter { $0.course?.isOpen == true }
     }
 
+    /// Thuốc của đợt "Dùng lại" có đúng số viên cần cho đợt nên không bao giờ báo sắp hết.
+    func refillFreeMedIDs() -> Set<UUID> {
+        Set(((try? context.fetch(FetchDescriptor<Medication>())) ?? []).filter { $0.course?.plannedDoses != nil }.map(\.id))
+    }
+
+    /// Thuốc sắp hết trong `snap` theo ngưỡng ở Cài đặt.
+    func lowStockMeds(_ snap: Snapshot, now: Date) -> [MedPlan] {
+        snap.lowStockMeds(days: AppSettings.load().lowStockDays, now: now, excluding: refillFreeMedIDs())
+    }
+
     func restock(_ med: Medication, pills: Int) {
         med.totalPills += pills
         didChange()
@@ -274,7 +311,8 @@ final class DoseService {
         } catch { return Self.report("refresh fetch failed", error) }
         let names = Dictionary(meds.map { ($0.id, $0.shownName) }, uniquingKeysWith: { a, _ in a })
         await AlarmScheduler.refresh(snap)
-        await LowStockNotifier.refresh(snapshot: snap, thresholdDays: AppSettings.load().lowStockDays, names: names)
+        await LowStockNotifier.refresh(snapshot: snap, thresholdDays: AppSettings.load().lowStockDays, names: names,
+                                       excluding: refillFreeMedIDs())
     }
 
     private func deleteSnoozes(_ key: DoseKey) {
@@ -305,6 +343,8 @@ final class DoseService {
 }
 
 extension Snapshot {
-    /// Thuốc còn đủ không quá `days` ngày.
-    func lowStockMeds(days: Int, now: Date) -> [MedPlan] { meds.filter { daysCovered($0, now: now) <= days } }
+    /// Thuốc còn đủ không quá `days` ngày, trừ `excluding`.
+    func lowStockMeds(days: Int, now: Date, excluding: Set<UUID>) -> [MedPlan] {
+        meds.filter { !excluding.contains($0.id) && daysCovered($0, now: now) <= days }
+    }
 }

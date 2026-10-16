@@ -17,8 +17,9 @@ struct CabinetView: View {
     var body: some View {
         _ = (meds.count, courses.count, records.count, settingsBlob)
         let now = Date.now
-        let snap = DoseService(context: modelContext).snapshot()
-        let lowIDs = Set(snap.lowStockMeds(days: AppSettings.load().lowStockDays, now: now).map(\.id))
+        let service = DoseService(context: modelContext)
+        let snap = service.snapshot()
+        let lowIDs = Set(service.lowStockMeds(snap, now: now).map(\.id))
         let active = groups.filter(\.isActive).sorted { $0.currentCourse!.startDate > $1.currentCourse!.startDate }
         return NavigationStack(path: $path) {
             ScrollView {
