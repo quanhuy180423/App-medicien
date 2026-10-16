@@ -146,10 +146,4 @@ struct GroupDetailView: View {
         DoseService(context: modelContext).endCourse(course, reason: reason)
         if !course.isOpen { router.ratingCourse = course }
     }
-
-    /// "17/10/2026"
-    private func dmy(_ date: Date) -> String {
-        let c = Calendar.current.dateComponents([.day, .month, .year], from: date)
-        return "\(c.day!)/\(c.month!)/\(c.year!)"
-    }
 }

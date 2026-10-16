@@ -164,3 +164,9 @@ func weekdayDayText(_ day: DayStamp, calendar: Calendar) -> String {
     let weekday = calendar.component(.weekday, from: day.date(at: TimeOfDay(hour: 12, minute: 0), calendar: calendar))
     return weekdays[weekday - 1] + ", " + dayText(day)
 }
+
+/// "17/10/2026"
+func dmy(_ date: Date) -> String {
+    let c = Calendar.current.dateComponents([.day, .month, .year], from: date)
+    return "\(c.day!)/\(c.month!)/\(c.year!)"
+}

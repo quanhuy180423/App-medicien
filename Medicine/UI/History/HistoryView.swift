@@ -2,26 +2,44 @@ import MedicineCore
 import SwiftData
 import SwiftUI
 
-/// Lịch sử phẳng: mỗi ngày một nhóm, mới nhất ở trên, lùi tối đa 14 ngày tính cả hôm nay.
+/// Lịch sử: "Theo ngày" (mỗi ngày một nhóm, mới nhất ở trên, lùi tối đa 14 ngày tính cả hôm nay) hoặc "Nhóm đã dùng".
 struct HistoryView: View {
     @Environment(\.modelContext) private var modelContext
     // Các @Query / @AppStorage này làm view dựng lại khi dữ liệu hoặc Cài đặt đổi; `snapshot` đọc lại từ context.
     @Query private var meds: [Medication]
     @Query private var records: [IntakeRecord]
     @Query private var skips: [SkipRecord]
+    @Query private var courses: [Course]
     @AppStorage("appSettings") private var settingsBlob: Data?
+    @State private var showGroups = false
 
     var body: some View {
         NavigationStack {
-            TimelineView(.everyMinute) { content(now: $0.date) }
-                .background(Color.bg)
-                .navigationTitle("Lịch sử")
+            VStack(spacing: 0) {
+                Picker("Xem lịch sử", selection: $showGroups) {
+                    Text("Theo ngày").tag(false)
+                    Text("Nhóm đã dùng").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .controlSize(.large)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                if showGroups {
+                    PastGroupsView()
+                } else {
+                    TimelineView(.everyMinute) { content(now: $0.date) }
+                }
+            }
+            .background(Color.bg)
+            .navigationTitle("Lịch sử")
+            .navigationBarTitleDisplayMode(showGroups ? .inline : .automatic)
+            .navigationDestination(for: Prescription.self) { PastGroupDetailView(group: $0) }
         }
     }
 
     private func content(now: Date) -> some View {
-        _ = (records.count, skips.count, settingsBlob)
-        let snap = DoseService(context: modelContext).snapshot(meds: meds)
+        _ = (records.count, skips.count, courses.count, settingsBlob)
+        // Mọi thuốc, kể cả của nhóm đã kết thúc, để các ngày cũ vẫn hiện đủ.
+        let snap = DoseService(context: modelContext).allMedsSnapshot()
         let today = DayStamp(now, calendar: snap.calendar)
         let first = meds.map { DayStamp($0.startDate, calendar: snap.calendar) }.min()
         let days = (0..<14).map { today.adding(days: -$0, calendar: snap.calendar) }.filter { d in first.map { d >= $0 } ?? false }

@@ -213,8 +213,13 @@ final class DoseService {
     }
 
     /// Đợt mới của nhóm với bản sao từng thuốc của đợt gần nhất; thuốc đợt cũ giữ nguyên để lịch sử không đổi.
+    /// Nhóm đang dùng thì không mở thêm đợt: trả lại đợt đang mở để không bao giờ có hai đợt mở.
     func reuse(_ group: Prescription, doses: Int, perDay: Int, now: Date = .now) -> Course {
         precondition(doses >= 1, "doses must be >= 1")
+        if let open = group.currentCourse, open.isOpen {
+            Self.report("reuse of an active group", group.name)
+            return open
+        }
         let slots = ReuseMath.slots(perDay: perDay)
         let previous = group.currentCourse?.meds ?? []
         let course = Course(startDate: now, plannedDoses: doses)
