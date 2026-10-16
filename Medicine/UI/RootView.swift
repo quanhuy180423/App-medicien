@@ -49,6 +49,8 @@ struct RootView: View {
         }
         // Chặn mở màn uống cho cữ đã đóng (quá cutoff): ghi nhận lúc này là liều cũ mà kiểm tra giãn cách không thấy.
         .onChange(of: router.presentedDose) { _, key in
+            // Báo thức hơn Chấm điểm: sheet đang mở sẽ chặn màn báo thức. Thẻ Hôm nay vẫn còn nên không mất gì.
+            if key != nil { router.ratingCourse = nil }
             let snap = DoseService(context: modelContext).snapshot()
             if let key, Date.now >= key.cutoff(times: snap.times, calendar: snap.calendar) { router.presentedDose = nil }
         }

@@ -86,11 +86,12 @@ struct GroupDetailView: View {
                 }
             }
         }
-        .confirmationDialog(confirmText(ending ?? .cured), isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }), titleVisibility: .visible) {
-            Button(ending == .stopped ? "Ngưng thuốc" : "Cất vào Lịch sử") {
-                if let ending, let course = group.currentCourse { end(course, ending) }
-            }
+        // Hộp thoại (không phải confirmationDialog): iOS 26 hiện confirmationDialog dạng popover không có nút "Huỷ" nhìn thấy.
+        .alert(confirmText(ending ?? .cured), isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }), presenting: ending) { reason in
             Button("Huỷ", role: .cancel) {}
+            Button(reason == .stopped ? "Ngưng thuốc" : "Cất vào Lịch sử") {
+                if let course = group.currentCourse { end(course, reason) }
+            }
         }
         .sheet(item: $restocking) { RestockView(med: $0) }
         .fullScreenCover(isPresented: $adding) {
@@ -141,8 +142,9 @@ struct GroupDetailView: View {
 
     /// Đóng đợt rồi mở Chấm điểm ở gốc (Chi tiết nhóm tự quay về khi nhóm không còn đang dùng).
     private func end(_ course: Course, _ reason: CourseEnd) {
+        guard course.isOpen else { return }
         DoseService(context: modelContext).endCourse(course, reason: reason)
-        router.ratingCourse = course
+        if !course.isOpen { router.ratingCourse = course }
     }
 
     /// "17/10/2026"

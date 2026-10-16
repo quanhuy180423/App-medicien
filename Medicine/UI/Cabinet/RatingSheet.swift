@@ -6,6 +6,7 @@ struct RatingSheet: View {
     let course: Course
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var score: Int?
     @State private var note: String
 
@@ -20,13 +21,15 @@ struct RatingSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Nhóm \(course.group?.name ?? "") có hiệu quả không?").font(.title.weight(.bold))
+                    // Chữ cỡ trợ năng: 2 cột x 5 hàng để số "10" không bị cắt.
+                    let rows = typeSize.isAccessibilitySize ? [1...2, 3...4, 5...6, 7...8, 9...10] : [1...5, 6...10]
                     Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                        ForEach([1...5, 6...10], id: \.lowerBound) { row in
+                        ForEach(rows, id: \.lowerBound) { row in
                             GridRow { ForEach(row, id: \.self) { scoreButton($0) } }
                         }
                     }
                     Text("Ghi chú (không bắt buộc)").font(.title3.weight(.semibold)).foregroundStyle(Color.ink2)
-                    TextField("Ghi chú (không bắt buộc)", text: $note, axis: .vertical)
+                    TextField("Mẹ viết ghi chú ở đây", text: $note, axis: .vertical)
                         .lineLimit(3...6)
                         .font(.title3)
                         .padding(14)
