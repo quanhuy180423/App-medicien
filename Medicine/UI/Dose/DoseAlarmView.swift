@@ -47,8 +47,10 @@ struct DoseAlarmView: View {
         let chosen = pending.filter { ticked.contains($0.plan.id) }
         let snap = service.snapshot(meds: meds)
         let ring = snap.ringNumber(of: key, now: now)
-        let reRing = ring >= 2
-        let last = ring >= snap.reminder.maxRings
+        // Cữ uống thiếu (mở từ "Uống nốt") im lặng: không reo, không hoãn, không bỏ qua, nên luôn dùng bố cục thường.
+        let partial: Bool = { if case .partial = snap.status(of: key, now: now) { true } else { false } }()
+        let reRing = ring >= 2 && !partial
+        let last = reRing && ring >= snap.reminder.maxRings
         let late = max(0, Int(now.timeIntervalSince(key.start(times: snap.times, calendar: snap.calendar)) / 60))
         return ScrollView {
             VStack(spacing: 16) {
@@ -94,8 +96,9 @@ struct DoseAlarmView: View {
                     }
                     .disabled(chosen.isEmpty)
                     // Lần nhắc cuối: hết chuỗi nhắc nên không còn hoãn, chỉ bỏ qua.
-                    LinkButton(title: last ? "Bỏ qua cữ này" : "Nhắc lại sau \(Int(snap.reminder.interval / 60)) phút") {
-                        if last { service.skip(key) } else { service.snooze(key) }
+                    // Cùng `now` với phần hiển thị: nút không được tính lại lần nhắc lúc chạm.
+                    LinkButton(title: partial ? "Xong" : last ? "Bỏ qua cữ này" : "Nhắc lại sau \(Int(snap.reminder.interval / 60)) phút") {
+                        if partial {} else if last { service.skip(key, at: now) } else { service.snooze(key, from: now) }
                         close()
                     }
                 } else {

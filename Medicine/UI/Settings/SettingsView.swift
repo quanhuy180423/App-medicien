@@ -83,27 +83,15 @@ struct SettingsView: View {
     }
 
     private func timeSheet(_ slot: Slot) -> some View {
-        let binding = Binding<Date>(
-            get: { Calendar.current.date(bySettingHour: settings.times[slot].hour, minute: settings.times[slot].minute, second: 0, of: .now)! },
-            set: {
-                let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
-                change { s in
-                    let t = TimeOfDay(hour: c.hour!, minute: c.minute!)
-                    switch slot {
-                    case .sang: s.times.sang = t
-                    case .trua: s.times.trua = t
-                    case .toi: s.times.toi = t
-                    }
+        TimeSheet(slot: slot, initial: settings.times[slot]) { t in
+            change { s in
+                switch slot {
+                case .sang: s.times.sang = t
+                case .trua: s.times.trua = t
+                case .toi: s.times.toi = t
                 }
-            })
-        return VStack(spacing: 8) {
-            Text("Giờ cữ \(slot.title.lowercased())").font(.title.weight(.bold)).padding(.top, 24)
-            DatePicker("Giờ cữ \(slot.title.lowercased())", selection: binding, displayedComponents: .hourAndMinute)
-                .datePickerStyle(.wheel).labelsHidden()
-            BigButton(title: "Xong") { editing = nil }.padding(.horizontal, 16)
-        }
-        .presentationDetents([.medium])
-        .environment(\.locale, Locale(identifier: "en_GB")) // bánh xe 24 giờ, khớp "18:30"
+            }
+        } done: { editing = nil }
     }
 
     /// Hàng nút chọn một: mục đang chọn có nền cam, chữ trắng và dấu tích.
@@ -142,3 +130,38 @@ struct SettingsView: View {
 }
 
 extension Slot: @retroactive Identifiable { public var id: String { rawValue } }
+
+/// Bảng chọn giờ: giữ giờ đang chọn trong state và chỉ lưu một lần khi đóng (nút "Xong" hoặc vuốt xuống),
+/// để mỗi nấc cuộn không lưu và đặt lại báo thức.
+private struct TimeSheet: View {
+    let slot: Slot
+    let initial: TimeOfDay
+    let commit: (TimeOfDay) -> Void
+    let done: () -> Void
+
+    @State private var picked: Date
+
+    init(slot: Slot, initial: TimeOfDay, commit: @escaping (TimeOfDay) -> Void, done: @escaping () -> Void) {
+        self.slot = slot
+        self.initial = initial
+        self.commit = commit
+        self.done = done
+        _picked = State(initialValue: Calendar.current.date(bySettingHour: initial.hour, minute: initial.minute, second: 0, of: .now)!)
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("Giờ cữ \(slot.title.lowercased())").font(.title.weight(.bold)).padding(.top, 24)
+            DatePicker("Giờ cữ \(slot.title.lowercased())", selection: $picked, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel).labelsHidden()
+            BigButton(title: "Xong", action: done).padding(.horizontal, 16)
+        }
+        .presentationDetents([.medium])
+        .environment(\.locale, Locale(identifier: "en_GB")) // bánh xe 24 giờ, khớp "18:30"
+        .onDisappear {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: picked)
+            let t = TimeOfDay(hour: c.hour!, minute: c.minute!)
+            if t != initial { commit(t) }
+        }
+    }
+}
