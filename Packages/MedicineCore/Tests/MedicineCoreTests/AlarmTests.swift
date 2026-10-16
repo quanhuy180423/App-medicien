@@ -29,11 +29,16 @@ private let a = med(start: 16, slots: [.sang, .toi], total: 30)
     #expect(occ.map(\.kind) == [.snooze, .followUp(1), .followUp(2), .followUp(3)])
 }
 
-@Test func staleSnoozeFallsBackToMain() {
-    let s = snap([a], snoozes: [key(16, .sang): oct(16, 8, 15)])
-    let occ = s.alarmOccurrences(now: oct(16, 8, 16), horizonDays: 1).filter { $0.key == key(16, .sang) }
-    #expect(occ.map(\.fireDate) == [oct(16, 8, 20), oct(16, 8, 30)])
-    #expect(occ.map(\.kind) == [.followUp(2), .followUp(3)])
+/// Hết hạn hoãn mà chưa trả lời: vẫn giữ chuỗi nhắc của lần hoãn, cùng ID như lúc đặt.
+@Test func expiredSnoozeKeepsFollowUps() {
+    let b = med(start: 16, slots: [.trua], total: 30)
+    let s = snap([b], snoozes: [key(16, .trua): oct(16, 12, 55)])
+    let planned = s.alarmOccurrences(now: oct(16, 12, 46), horizonDays: 1).filter { $0.key == key(16, .trua) }
+    let later = s.alarmOccurrences(now: oct(16, 12, 56), horizonDays: 1).filter { $0.key == key(16, .trua) }
+    #expect(s.status(of: key(16, .trua), now: oct(16, 12, 56)) == .due)
+    #expect(later.map(\.fireDate) == [oct(16, 13, 5), oct(16, 13, 15), oct(16, 13, 25)])
+    #expect(later.map(\.kind) == [.followUp(1), .followUp(2), .followUp(3)])
+    #expect(later.map(\.id) == Array(planned.dropFirst().map(\.id)))
 }
 
 @Test func takenAndPartialSilent() {

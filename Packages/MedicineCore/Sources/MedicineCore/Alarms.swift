@@ -55,9 +55,10 @@ extension Snapshot {
         for offset in 0..<max(horizonDays, 0) {
             for key in keys(on: today.adding(days: offset, calendar: calendar), now: now) {
                 let base: Date, kind: AlarmOccurrence.Kind
-                switch status(of: key, now: now) {
-                case .snoozed(let until): (base, kind) = (until, .snooze)
-                case .notYet, .due: (base, kind) = (key.start(times: times, calendar: calendar), .main)
+                switch (status(of: key, now: now), snoozes[key]) {
+                // Hoãn đã hết hạn mà chưa trả lời vẫn giữ chuỗi nhắc của nó, không quay về giờ cữ (đã qua).
+                case (.snoozed, let until?), (.due, let until?): (base, kind) = (until, .snooze)
+                case (.notYet, _), (.due, nil): (base, kind) = (key.start(times: times, calendar: calendar), .main)
                 default: continue
                 }
                 let cutoff = key.cutoff(times: times, calendar: calendar)

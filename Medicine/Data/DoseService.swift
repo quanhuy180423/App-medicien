@@ -10,17 +10,22 @@ final class DoseService {
         self.context = context
     }
 
+    // ponytail: giao diện coi lỗi đọc là kho rỗng, không báo; đường đặt báo thức dùng `loadSnapshot` để dừng hẳn khi lỗi.
     func snapshot(meds: [Medication]? = nil) -> Snapshot {
+        (try? loadSnapshot(meds: meds))
+            ?? Snapshot(meds: [], intakes: [], snoozes: [:], times: AppSettings.load().times, calendar: .current)
+    }
+
+    func loadSnapshot(meds: [Medication]? = nil) throws -> Snapshot {
         let calendar = Calendar.current
-        let meds = meds ?? ((try? context.fetch(FetchDescriptor<Medication>())) ?? [])
+        let meds = try meds ?? context.fetch(FetchDescriptor<Medication>())
         let ids = Set(meds.map(\.id))
-        let records = (try? context.fetch(FetchDescriptor<IntakeRecord>())) ?? []
-        let intakes = records.compactMap { r -> Intake? in
+        let intakes = try context.fetch(FetchDescriptor<IntakeRecord>()).compactMap { r -> Intake? in
             guard ids.contains(r.medID), let key = Self.key(dayID: r.dayID, slotRaw: r.slotRaw) else { return nil }
             return Intake(medID: r.medID, key: key, takenAt: r.takenAt, pills: r.pills)
         }
         var snoozes: [DoseKey: Date] = [:]
-        for s in (try? context.fetch(FetchDescriptor<DoseSnooze>())) ?? [] {
+        for s in try context.fetch(FetchDescriptor<DoseSnooze>()) {
             if let key = Self.key(dayID: s.dayID, slotRaw: s.slotRaw) { snoozes[key] = s.until }
         }
         return Snapshot(meds: meds.map { $0.plan(calendar: calendar) }, intakes: intakes, snoozes: snoozes,
@@ -52,7 +57,12 @@ final class DoseService {
         didChange()
     }
 
+    /// Chỉ hoãn cữ còn chờ; `stop(id:)` có thể chạy SnoozeIntent cho cữ vừa uống xong.
     func snooze(_ key: DoseKey, from: Date = .now) {
+        switch snapshot().status(of: key, now: from) {
+        case .due, .snoozed: break
+        default: return
+        }
         deleteSnoozes(key)
         context.insert(DoseSnooze(key: key, until: from.addingTimeInterval(snoozeInterval)))
         didChange()
@@ -69,9 +79,13 @@ final class DoseService {
         Task { await refreshReminders() }
     }
 
+    /// Đọc lỗi thì không đụng tới báo thức: kế hoạch từ dữ liệu thiếu sẽ huỷ nhầm báo thức thật.
     func refreshReminders() async {
-        let meds = (try? context.fetch(FetchDescriptor<Medication>())) ?? []
-        let snap = snapshot(meds: meds)
+        let meds: [Medication], snap: Snapshot
+        do {
+            meds = try context.fetch(FetchDescriptor<Medication>())
+            snap = try loadSnapshot(meds: meds)
+        } catch { return Self.report("refresh fetch failed", error) }
         let names = Dictionary(meds.map { ($0.id, $0.shownName) }, uniquingKeysWith: { a, _ in a })
         await AlarmScheduler.refresh(snap)
         await LowStockNotifier.refresh(snapshot: snap, thresholdDays: AppSettings.load().lowStockDays, names: names)

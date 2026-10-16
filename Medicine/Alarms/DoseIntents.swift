@@ -21,7 +21,13 @@ struct MarkTakenIntent: nonisolated LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         guard let key = DoseService.key(dayID: dayID, slotRaw: slotRaw) else { return .result() }
         let service = DoseService(context: ModelContext(AppModel.container))
-        service.confirm(key, medIDs: service.snapshot().lockScreenMedIDs(at: key, now: .now))
+        let snap = service.snapshot()
+        let ids = snap.lockScreenMedIDs(at: key, now: .now)
+        let untaken = snap.scheduledMeds(at: key, now: .now).contains { m in
+            !snap.intakes.contains { $0.medID == m.id && $0.key == key }
+        }
+        // Mọi thuốc còn lại đều bị cảnh báo khoảng cách: coi như Hoãn để mẹ tự quyết trong app.
+        if ids.isEmpty && untaken { service.snooze(key) } else { service.confirm(key, medIDs: ids) }
         // Chờ đặt lại báo thức xong trước khi hệ thống có thể treo app.
         await service.refreshReminders()
         return .result()
