@@ -73,6 +73,29 @@ struct LinkButton: View {
     }
 }
 
+/// Hàng nút capsule cao ≥ 56pt, chọn một trong vài giá trị; nút đang chọn tô màu nhấn.
+struct CapsuleChoice<T: Equatable>: View {
+    let options: [(String, T)]
+    @Binding var selection: T
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(options, id: \.0) { title, tag in
+                let selected = selection == tag
+                Button { selection = tag } label: {
+                    Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8)
+                        .foregroundStyle(selected ? Color.white : Color.accent)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .background(selected ? Color.accent : Color.field, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+}
+
 struct Card<Content: View>: View {
     @ViewBuilder let content: Content
 

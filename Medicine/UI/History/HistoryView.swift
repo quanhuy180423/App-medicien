@@ -16,13 +16,8 @@ struct HistoryView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("Xem lịch sử", selection: $showGroups) {
-                    Text("Theo ngày").tag(false)
-                    Text("Nhóm đã dùng").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .controlSize(.large)
-                .padding(.horizontal, 16).padding(.vertical, 8)
+                CapsuleChoice(options: [("Theo ngày", false), ("Nhóm đã dùng", true)], selection: $showGroups)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
                 if showGroups {
                     PastGroupsView()
                 } else {

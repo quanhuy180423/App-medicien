@@ -28,8 +28,11 @@ struct RatingLabel: View {
 }
 
 extension Course {
-    /// "d/M/yyyy – d/M/yyyy"
-    var rangeText: String { endDate.map { "\(dmy(startDate)) – \(dmy($0))" } ?? dmy(startDate) }
+    /// "d/M/yyyy – d/M/yyyy"; đợt chưa kết thúc hoặc kết thúc trước ngày bắt đầu chỉ có ngày bắt đầu.
+    var rangeText: String {
+        guard let endDate, endDate >= startDate else { return dmy(startDate) }
+        return "\(dmy(startDate)) – \(dmy(endDate))"
+    }
 }
 
 private extension String {
@@ -88,7 +91,7 @@ struct PastGroupsView: View {
                     .submitLabel(.search)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                filters
+                CapsuleChoice(options: Filter.allCases.map { ($0.title, $0) }, selection: $filter)
                 if list.isEmpty {
                     Text(search.isEmpty && filter == .all ? "Chưa có nhóm nào trong Lịch sử" : "Không tìm thấy nhóm nào")
                         .font(.title2).foregroundStyle(Color.ink2).padding(.top, 24)
@@ -100,23 +103,6 @@ struct PastGroupsView: View {
             .padding(16)
         }
         .scrollDismissesKeyboard(.interactively)
-    }
-
-    private var filters: some View {
-        HStack(spacing: 8) {
-            ForEach(Filter.allCases, id: \.self) { f in
-                let selected = filter == f
-                Button { filter = f } label: {
-                    Text(f.title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8)
-                        .foregroundStyle(selected ? Color.white : Color.accent)
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                        .background(selected ? Color.accent : Color.field, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
     }
 
     private func card(_ group: Prescription) -> some View {
