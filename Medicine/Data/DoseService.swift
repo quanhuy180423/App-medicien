@@ -46,6 +46,7 @@ final class DoseService {
             context.insert(IntakeRecord(medID: id, key: key, takenAt: at, pills: med.plan().pills(at: key.slot)))
         }
         deleteSnoozes(key)
+        deleteSkips(key) // bỏ qua cũ không còn đúng khi đã uống
         didChange()
     }
 
@@ -61,13 +62,15 @@ final class DoseService {
         didChange()
     }
 
-    /// Chỉ hoãn cữ còn chờ; `stop(id:)` có thể chạy SnoozeIntent cho cữ vừa uống xong.
+    /// Chỉ hoãn cữ còn chờ và còn lần nhắc; `stop(id:)` có thể chạy SnoozeIntent cho cữ vừa uống xong.
     func snooze(_ key: DoseKey, from: Date = .now) {
         let snap = snapshot()
         switch snap.status(of: key, now: from) {
         case .due, .snoozed: break
         default: return
         }
+        // Chuỗi nhắc đã hết: bản ghi hoãn sẽ hiện "Nhắc lại lúc …" mà không có gì reo.
+        guard snap.ringNumber(of: key, now: from) < snap.reminder.maxRings else { return }
         deleteSnoozes(key)
         context.insert(DoseSnooze(key: key, until: from.addingTimeInterval(snap.reminder.interval)))
         didChange()
@@ -148,4 +151,9 @@ final class DoseService {
         guard let day = DayStamp(id: dayID), let slot = Slot(rawValue: slotRaw) else { return nil }
         return DoseKey(day: day, slot: slot)
     }
+}
+
+extension Snapshot {
+    /// Thuốc còn đủ không quá `days` ngày.
+    func lowStockMeds(days: Int, now: Date) -> [MedPlan] { meds.filter { daysCovered($0, now: now) <= days } }
 }

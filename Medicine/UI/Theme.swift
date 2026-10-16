@@ -13,6 +13,9 @@ extension Color {
     static let okGreen = Color(hex: 0x2E7D4F)
     static let okGreenBg = Color(hex: 0xE3F1E7)
     static let danger = Color(hex: 0x9E2119)
+    static let dangerBg = Color(hex: 0xF9E0DD)
+    /// Nền ô nhập giờ và nút chọn trong Cài đặt.
+    static let field = Color(hex: 0xF1E9DE)
     static let waitAmber = Color(hex: 0x8A5300)
     static let divider = Color(hex: 0xEDE4D8)
 }
@@ -110,18 +113,23 @@ struct MedPhoto: View {
 struct StatusLabel: View {
     let status: DoseStatus
     let slot: Slot
-    /// Thẻ nổi bật đọc "Chưa đến giờ" thay vì giờ cữ cho trạng thái chưa tới.
-    var featured = false
+    /// Nhãn ngắn cho dòng trong bảng; mặc định là nhãn đầy đủ của thẻ nổi bật.
+    var short = false
+    /// Cữ vẫn `.due` nhưng đang nhắc lại (lần nhắc ≥ 2, kể cả khi chuỗi nhắc đã hết): nhãn ngắn đọc "Chưa uống".
+    var retrying = false
 
     var body: some View {
         let (icon, text, color): (String, String, Color) = switch status {
-        case .taken(let at): ("checkmark.circle", "Đã uống lúc \(hmm(at))", .okGreen)
-        case .due: ("bell", "Đến giờ uống", .accent)
-        case .snoozed(let until): ("clock", "Nhắc lại lúc \(hmm(until))", .waitAmber)
-        case .partial(let taken, let of): ("circle.lefthalf.filled", "Đã uống \(taken) trên \(of) loại", .waitAmber)
+        case .taken(let at): ("checkmark.circle", short ? "Đã uống \(hmm(at))" : "Đã uống lúc \(hmm(at))", .okGreen)
+        case .due where short && retrying: ("clock", "Chưa uống", .waitAmber)
+        case .due: short ? ("bell", "Đến giờ", .accent) : ("bell", "Đến giờ uống", .accent)
+        case .snoozed(let until): ("clock", short ? "Chưa uống" : "Nhắc lại lúc \(hmm(until))", .waitAmber)
+        case .partial(let taken, let of):
+            short ? ("clock", "Uống \(taken) trên \(of)", .waitAmber)
+                  : ("circle.lefthalf.filled", "Đã uống \(taken) trên \(of) loại", .waitAmber)
         case .skipped: ("xmark.circle", "Bỏ qua", .danger)
-        case .missed: ("xmark.circle", "Bỏ lỡ", .ink2)
-        case .notYet: ("circle", featured ? "Chưa đến giờ" : AppSettings.load().times[slot].text, .ink2)
+        case .missed: ("xmark.circle", "Bỏ lỡ", .danger)
+        case .notYet: ("circle", short ? AppSettings.load().times[slot].text : "Chưa đến giờ", .ink2)
         }
         Label(text, systemImage: icon)
             .font(.title3.weight(.bold))

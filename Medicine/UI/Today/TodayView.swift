@@ -11,7 +11,10 @@ struct TodayView: View {
     @Query private var records: [IntakeRecord]
     @Query private var snoozes: [DoseSnooze]
     @Environment(\.openURL) private var openURL
-    @State private var undoKey: DoseKey?
+    /// Cữ chờ hộp "Bấm nhầm"; `skipped` chọn huỷ bỏ qua thay vì huỷ ghi nhận uống.
+    @State private var undo: (key: DoseKey, skipped: Bool)?
+    // Chỉ để Hôm nay dựng lại khi Cài đặt đổi (giờ cữ, ngày báo sắp hết).
+    @AppStorage("appSettings") private var settingsBlob: Data?
     @State private var alarmAuth = AlarmManager.shared.authorizationState
 
     var body: some View {
@@ -21,18 +24,29 @@ struct TodayView: View {
             }
             .background(Color.bg)
             .navigationTitle("Hôm nay")
-            .confirmationDialog("Cữ này đã uống rồi", isPresented: Binding(get: { undoKey != nil }, set: { if !$0 { undoKey = nil } }),
-                                titleVisibility: .visible, presenting: undoKey) { key in
-                Button("Bấm nhầm, chưa uống", role: .destructive) { DoseService(context: modelContext).undo(key) }
-            } message: { key in
-                Text("Xoá ghi nhận cữ \(key.slot.title.lowercased()) và trả lại số viên.")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink("Cài đặt") { SettingsView() }.font(.title3.weight(.semibold))
+                }
+            }
+            .confirmationDialog(undo?.skipped == true ? "Cữ này đã bỏ qua" : "Cữ này đã uống rồi",
+                                isPresented: Binding(get: { undo != nil }, set: { if !$0 { undo = nil } }),
+                                titleVisibility: .visible, presenting: undo) { u in
+                if u.skipped {
+                    Button("Bấm nhầm, chưa bỏ qua", role: .destructive) { DoseService(context: modelContext).unskip(u.key) }
+                } else {
+                    Button("Bấm nhầm, chưa uống", role: .destructive) { DoseService(context: modelContext).undo(u.key) }
+                }
+            } message: { u in
+                Text(u.skipped ? "Huỷ ghi nhận bỏ qua cữ \(u.key.slot.title.lowercased())."
+                               : "Xoá ghi nhận cữ \(u.key.slot.title.lowercased()) và trả lại số viên.")
             }
         }
         .task { for await state in AlarmManager.shared.authorizationUpdates { alarmAuth = state } }
     }
 
     private func content(now: Date) -> some View {
-        _ = (records.count, snoozes.count)
+        _ = (records.count, snoozes.count, settingsBlob)
         let snap = DoseService(context: modelContext).snapshot(meds: meds)
         let today = DayStamp(now, calendar: snap.calendar)
         return ScrollView {
@@ -80,10 +94,10 @@ struct TodayView: View {
                 !snap.intakes.contains { $0.medID == m.id && $0.key == key }
             }
             Card {
-                photos(pending)
+                if let first = pending.first { MedPhoto(data: medication(first.id)?.photo, label: name(first.id)).frame(height: 200) }
                 Text("Tiếp theo · \(pending.count) loại thuốc").font(.title3).foregroundStyle(Color.ink2)
                 Text("\(key.slot.title) · \(snap.times[key.slot].text)").font(.title.weight(.bold))
-                StatusLabel(status: status, slot: key.slot, featured: true)
+                StatusLabel(status: status, slot: key.slot)
                 switch status {
                 case .due, .snoozed: BigButton(title: "Uống ngay") { router.presentedDose = key }
                 case .partial: BigButton(title: "Uống nốt") { router.presentedDose = key }
@@ -102,23 +116,8 @@ struct TodayView: View {
         }
     }
 
-    /// Tối đa 3 ảnh vừa khung; nhiều hơn thì cuộn ngang.
-    @ViewBuilder
-    private func photos(_ plans: [MedPlan]) -> some View {
-        let tile = { (m: MedPlan) in MedPhoto(data: medication(m.id)?.photo, label: name(m.id)) }
-        if plans.count <= 3 {
-            HStack(spacing: 8) { ForEach(plans) { tile($0) } }.frame(height: 200)
-        } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) { ForEach(plans) { tile($0).frame(width: 160) } }
-            }
-            .frame(height: 200)
-        }
-    }
-
     private func lowStock(_ snap: Snapshot, now: Date) -> [MedPlan] {
-        let limit = AppSettings.load().lowStockDays
-        return snap.meds.filter { snap.daysCovered($0, now: now) <= limit }
+        snap.lowStockMeds(days: AppSettings.load().lowStockDays, now: now)
     }
 
     private func lowStockCard(_ plan: MedPlan, snap: Snapshot, now: Date) -> some View {
@@ -143,12 +142,15 @@ struct TodayView: View {
                 let row = HStack {
                     Text(key.slot.title).font(.title2.weight(.semibold))
                     Spacer()
-                    if let status { StatusLabel(status: status, slot: key.slot) }
+                    if let status {
+                        StatusLabel(status: status, slot: key.slot, short: true, retrying: snap.ringNumber(of: key, now: now) >= 2)
+                    }
                 }
                 .padding(16)
                 .contentShape(Rectangle())
                 switch status {
-                case .taken, .partial: Button { undoKey = key } label: { row }.buttonStyle(.plain)
+                case .taken, .partial: Button { undo = (key, false) } label: { row }.buttonStyle(.plain)
+                case .skipped: Button { undo = (key, true) } label: { row }.buttonStyle(.plain)
                 default: row
                 }
             }
