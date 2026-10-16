@@ -17,7 +17,7 @@ struct RootView: View {
         .environment(\.locale, Locale(identifier: "vi_VN"))
         .fullScreenCover(isPresented: Binding(get: { router.presentedDose != nil },
                                               set: { if !$0 { router.presentedDose = nil } })) {
-            if let key = router.presentedDose { DoseAlarmView(key: key).environment(router) }
+            if let key = router.presentedDose { DoseAlarmView(key: key).id(key).environment(router) }
         }
     }
 }

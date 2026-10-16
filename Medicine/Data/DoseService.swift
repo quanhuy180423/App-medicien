@@ -40,9 +40,15 @@ final class DoseService {
         didChange()
     }
 
-    func undo(_ key: DoseKey) {
+    /// Xoá ghi nhận của cả cữ; có `medIDs` thì chỉ xoá ghi nhận của các thuốc đó.
+    func undo(_ key: DoseKey, medIDs: [UUID]? = nil) {
         let (day, slot) = (key.day.id, key.slot.rawValue)
-        fetchAndDelete(FetchDescriptor<IntakeRecord>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot }))
+        var descriptor = FetchDescriptor<IntakeRecord>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot })
+        if let medIDs {
+            let ids = Set(medIDs)
+            descriptor = FetchDescriptor<IntakeRecord>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot && ids.contains($0.medID) })
+        }
+        fetchAndDelete(descriptor)
         didChange()
     }
 

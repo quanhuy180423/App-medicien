@@ -115,12 +115,16 @@ struct DoseAlarmView: View {
     private func confirm(_ ids: [UUID]) {
         let now = Date.now
         let items = pending.filter { ids.contains($0.plan.id) }
+        // Đã không còn thuốc chờ (xác nhận từ nơi khác, hoặc bấm đúp): không tạo màn Đã uống rỗng.
+        guard !items.isEmpty else { return }
         service.confirm(key, medIDs: items.map(\.plan.id), at: now)
-        done = .init(key: key, at: now, items: items.map { "\($0.med.shownName) \($0.plan.pillsPerDose) viên" })
+        done = .init(key: key, at: now, medIDs: items.map(\.plan.id),
+                     items: items.map { "\($0.med.shownName) \($0.plan.pillsPerDose) viên" })
     }
 
     private func undo() {
-        service.undo(key)
+        guard let summary = done else { return }
+        service.undo(summary.key, medIDs: summary.medIDs)
         done = nil
         resetTicks()
     }

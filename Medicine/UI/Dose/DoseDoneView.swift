@@ -7,6 +7,8 @@ struct DoseDoneView: View {
     struct Summary {
         let key: DoseKey
         let at: Date
+        /// Thuốc mà lần xác nhận này vừa ghi; hoàn tác chỉ xoá các ghi nhận đó.
+        let medIDs: [UUID]
         /// "Metformin 1 viên", chỉ các thuốc vừa ghi nhận.
         let items: [String]
     }
