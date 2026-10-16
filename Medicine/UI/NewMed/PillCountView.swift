@@ -13,6 +13,8 @@ struct NewMedDraft {
     var boxes: [[CGRect]] = []
     /// Mẹ đã tự sửa số viên bằng +/−.
     var countEdited = false
+    /// Tăng mỗi lần `reset()`: kết quả đếm của ảnh đã bỏ không được ghi vào ảnh mới.
+    var generation = 0
     var manual = false
     var count = 0
     var packOf7 = false
@@ -23,6 +25,12 @@ extension NewMedDraft {
     /// Số đếm của ảnh mới chỉ cộng vào tổng khi mẹ chưa tự sửa; sửa rồi thì số của mẹ được giữ nguyên.
     mutating func absorb(detected: Int) {
         if !countEdited { count = min(999, count + detected) }
+    }
+
+    /// "Chụp lại": bỏ ảnh, số đếm và số mẹ đã sửa; quay về màn chọn nguồn ảnh.
+    mutating func reset() {
+        photos = []; boxes = []; count = 0; countEdited = false; manual = false
+        generation += 1
     }
 
     mutating func edit(by delta: Int) {
@@ -152,7 +160,7 @@ struct PillCountView: View {
             }
             if !draft.photos.isEmpty { addMoreButton }
             BigButton(title: mode == .new ? "Tiếp tục" : "Cộng vào", action: onDone).disabled(draft.count < 1 || busy)
-            LinkButton(title: "Chụp lại") { draft.photos = []; draft.boxes = []; draft.countEdited = false; draft.manual = false }
+            LinkButton(title: "Chụp lại") { draft.reset() }
         }
     }
 
@@ -180,9 +188,11 @@ struct PillCountView: View {
     private func load(_ item: PhotosPickerItem?) {
         guard let item else { return }
         Task {
-            if let data = try? await item.loadTransferable(type: Data.self) { await add(data) } else { loadFailed = true }
+            let data = try? await item.loadTransferable(type: Data.self)
+            // Bỏ chọn ngay, không đợi đếm xong: đợi thì chọn lại đúng ảnh đó sẽ không có tác dụng.
             pickedItem = nil
             addItem = nil
+            if let data { await add(data) } else { loadFailed = true }
         }
     }
 
@@ -191,6 +201,7 @@ struct PillCountView: View {
         draft.photos.append(jpeg)
         draft.boxes.append([])
         let index = draft.photos.count - 1
+        let generation = draft.generation
         counting += 1
         defer { counting -= 1 }
         let boxes = (try? await Task.detached { () -> [CGRect] in
@@ -199,7 +210,7 @@ struct PillCountView: View {
             return try await PillCounter.detect(in: cg)
         }.value) ?? []
         // "Chụp lại" trong lúc đang đếm thì bỏ kết quả.
-        guard draft.photos.indices.contains(index), draft.photos[index] == jpeg, draft.boxes.indices.contains(index) else { return }
+        guard draft.generation == generation, draft.boxes.indices.contains(index) else { return }
         draft.boxes[index] = boxes
         draft.absorb(detected: boxes.count)
     }
