@@ -1,0 +1,17 @@
+import Foundation
+@testable import MedicineCore
+
+let vnCal: Calendar = {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
+    return c
+}()
+
+/// Thời điểm trong tháng 10/2026 theo `vnCal`.
+func oct(_ day: Int, _ h: Int, _ m: Int) -> Date {
+    vnCal.date(from: DateComponents(year: 2026, month: 10, day: day, hour: h, minute: m))!
+}
+
+func key(_ day: Int, _ slot: Slot) -> DoseKey {
+    DoseKey(day: DayStamp(oct(day, 12, 0), calendar: vnCal), slot: slot)
+}

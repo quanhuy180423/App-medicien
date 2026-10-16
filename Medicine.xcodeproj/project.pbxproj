@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		AB1C0DE01A2B3C4D5E6F7081 /* MedicineCore in Frameworks */ = {isa = PBXBuildFile; productRef = AB1C0DE21A2B3C4D5E6F7083 /* MedicineCore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		9BDE69F53080CD3500A664BA /* Medicine.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Medicine.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB1C0DE01A2B3C4D5E6F7081 /* MedicineCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +70,7 @@
 			);
 			name = Medicine;
 			packageProductDependencies = (
+				AB1C0DE21A2B3C4D5E6F7083 /* MedicineCore */,
 			);
 			productName = Medicine;
 			productReference = 9BDE69F53080CD3500A664BA /* Medicine.app */;
@@ -94,6 +100,9 @@
 			);
 			mainGroup = 9BDE69EC3080CD3500A664BA;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AB1C0DE11A2B3C4D5E6F7082 /* XCLocalSwiftPackageReference "Packages/MedicineCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9BDE69F63080CD3500A664BA /* Products */;
 			projectDirPath = "";
@@ -177,7 +186,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -234,7 +243,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -253,6 +262,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -284,6 +294,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -328,6 +339,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AB1C0DE11A2B3C4D5E6F7082 /* XCLocalSwiftPackageReference "Packages/MedicineCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/MedicineCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AB1C0DE21A2B3C4D5E6F7083 /* MedicineCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MedicineCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9BDE69ED3080CD3500A664BA /* Project object */;
 }

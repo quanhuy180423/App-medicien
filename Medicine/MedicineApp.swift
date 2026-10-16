@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import MedicineCore
 
 @main
 struct MedicineApp: App {
