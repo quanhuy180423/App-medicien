@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift 6.3, SwiftUI, SwiftData, AlarmKit, AppIntents (`LiveActivityIntent`), UserNotifications, Vision (`GenerateForegroundInstanceMaskRequest`), PhotosUI, Swift Testing.
 
-**Spec:** `docs/superpowers/specs/2026-10-16-nhac-uong-thuoc-giao-dien-design.md` (thắng khi khác) + `docs/2026-10-15-medication-reminder-design.md`. Người thực thi đọc cả hai. Bản nháp tham chiếu bố cục: `Medicine/SpikeScreens.swift`.
+**Spec:** `docs/superpowers/specs/2026-10-16-v3-giao-dien-con-lai.md` (thắng tất cả) + `docs/superpowers/specs/2026-10-16-nhac-uong-thuoc-giao-dien-design.md` + `docs/2026-10-15-medication-reminder-design.md`. Người thực thi đọc cả hai. Bản nháp tham chiếu bố cục: `Medicine/SpikeScreens.swift`.
 
 ## Global Constraints
 
@@ -450,119 +450,174 @@ Quy tắc `lowStockNotifyDate`: lấy `lastCoveredDay - (thresholdDays - 1)` ng�
 
 ---
 
-### Task 9: Tủ thuốc, chi tiết đơn, chi tiết thuốc, Cài đặt
+> **Thay đổi 2026-10-16:** Các Task 9–12 cũ (Tủ thuốc theo đơn, Lịch sử theo đơn, Tạo đơn, Đếm viên) được thay bằng Task 9–14 dưới đây. Lý do: bản thiết kế v3 và các quyết định của người dùng ghi trong `docs/superpowers/specs/2026-10-16-v3-giao-dien-con-lai.md`. Từ Task 9 trở đi, tài liệu đó là spec bắt buộc.
 
-**Files:** Create `Medicine/UI/Cabinet/CabinetView.swift`, `PrescriptionDetailView.swift`, `MedicationDetailView.swift`, `SettingsView.swift`
+### Task 9: Lõi v3 (số viên theo cữ, Bỏ qua, chuỗi nhắc lại, uống trễ, tỉ lệ 7 ngày)
+
+**Files:** Modify `Packages/MedicineCore/Sources/MedicineCore/{Plan,Board,Alarms}.swift` và các test của chúng. Create `Tests/MedicineCoreTests/V3Tests.swift`.
 
 **Interfaces:**
-- Consumes: models, `DoseService.restock/didChange`, `Snapshot.remaining/lastCoveredDay/daysCovered`, `AppSettings`. Dùng `PillCountView` ở Task 12 cho "Mua thêm"; tới lúc đó dùng một Stepper nhập tay.
-- Produces: `MedicationDetailView(med:)`. Thẻ cảnh báo trên Hôm nay ở Task 6 sẽ điều hướng tới view này.
+- Produces:
+  - `MedPlan`:
+    - Bỏ `pillsPerDose` và `slots` lưu trữ. Thay bằng `doses: [Slot: Int]`, chỉ những cữ có giá trị ≥ 1 mới được tính.
+    - Thêm `var slots: Set<Slot>` (tính từ `doses`).
+    - Thêm `func pills(at slot: Slot) -> Int`.
+    - Helper test đổi thành `med(start:doses:total:spacing:)`. Để các test cũ đổi ít nhất, giữ thêm một overload `med(start:slots:ppd:total:spacing:)` dựng `doses` từ các tham số đó.
+  - `public struct ReminderRule: Hashable, Codable, Sendable { interval: TimeInterval; maxRings: Int; static let standard = ReminderRule(interval: 600, maxRings: 3) }`.
+  - `Snapshot` thêm hai trường: `skips: Set<DoseKey>` và `reminder: ReminderRule`. Init có giá trị mặc định là `[]` và `.standard`, để các call site cũ vẫn biên dịch được.
+  - `DoseStatus` thêm `case skipped`. Thứ tự xét trạng thái khi `t == 0`: `notYet` → `skipped` (nếu key thuộc `skips`) → `missed` → `snoozed` → `due`.
+  - `isOpenish` không tính `.skipped`. `featured` bỏ qua cữ `.skipped`. `alarmOccurrences` không đặt báo thức cho `.skipped`.
+  - `func ringTimes(of key: DoseKey) -> [Date]`: chuỗi reo theo spec v3, dùng bản ghi hoãn mới nhất `snoozes[key]` (lúc hoãn là `until - interval`).
+  - `func ringNumber(of key: DoseKey, now: Date) -> Int`: số phần tử của `ringTimes` có giá trị `≤ now`. Trả 0 khi `now` còn trước giờ cữ.
+  - `alarmOccurrences` dựng các lần reo từ `ringTimes`, chỉ giữ những lần sau `now` và trước `cutoff`, chỉ cho cữ có trạng thái `.notYet`, `.due` hoặc `.snoozed`. Kind:
+    - phần tử đầu tiên, khi không có hoãn: `.main`;
+    - phần tử đầu tiên sau lúc hoãn: `.snooze`;
+    - các phần tử còn lại: `.followUp(n)`.
+    - ID vẫn tính bằng `alarmID`. `followUpCount` bị bỏ, thay bằng `reminder.maxRings`. `snoozeInterval` bị bỏ, thay bằng `reminder.interval`.
+  - `func isLate(_ intake: Intake) -> Bool`: `takenAt ≥ key.start + reminder.interval`.
+  - `func adherence(days: Int, now: Date) -> (taken: Int, total: Int)`: xét các key có thuốc từ hôm nay − (days − 1) tới hôm nay. Trạng thái `.taken`, `.partial`, `.skipped` và `.missed` tính vào `total`. Chỉ `.taken` tính vào `taken`.
+  - Quy tắc `lastCoveredKey` và `remaining` dùng `pills(at:)` cho từng cữ.
+- [ ] **Step 1: Viết test thất bại** (`V3Tests.swift`).
 
-- [ ] **Step 1: Viết `CabinetView`** theo mục "Tủ thuốc" trong spec:
-  - Thẻ đơn hiện tên, dòng "Bắt đầu d tháng M · N loại thuốc" và hàng ảnh 64pt.
-  - Cuối danh sách có `BigButton("Thêm đơn thuốc")`, nối vào Task 11.
-  - Thanh điều hướng có nút chữ "Cài đặt".
-- [ ] **Step 2: Viết `PrescriptionDetailView`:**
-  - Mỗi thuốc một thẻ: ảnh 160pt, tên, dòng "1 viên mỗi cữ · Sáng, Tối", dòng "Còn 26 viên · đủ đến ngày 29 tháng 10". Dòng này màu hổ phách khi sắp hết.
-  - Nút "Thêm thuốc vào đơn" (Task 11) và nút "Xoá đơn thuốc", có hộp xác nhận. Xoá xong thì gọi `didChange`.
-- [ ] **Step 3: Viết `MedicationDetailView`:**
-  - Ảnh, số viên còn, cữ và liều, ngày đủ thuốc.
-  - "Mua thêm thuốc" → nhập số viên → `restock`.
-  - Picker "Khi uống gần nhau" có hai lựa chọn: "Cảnh báo" (kèm Stepper "Cách ít nhất N giờ", từ 1 đến 12, mặc định 4) và "Không cảnh báo".
-  - Mười lần uống gần nhất: "Thứ Năm 15/10 · Sáng · 12:20".
-  - "Sửa": tên, cữ, số viên mỗi cữ.
+```swift
+@Test func perSlotDosesCoverage()     // doses [.sang:1, .toi:2], total 6, now oct(16,7,0) → covers 16s(1) 16t(2) 17s(1) 17t(2) → lastCoveredKey == key(17,.toi)
+@Test func skippedStatusSilencesAlarms() // skips = [key(16,.trua)], now oct(16,12,5) → status .skipped; featured != key(16,.trua); alarmOccurrences không có key(16,.trua)
+@Test func ringChainNoSnooze()        // ReminderRule(600,3): ringTimes(key(16,.trua)) == [12:00, 12:10, 12:20]; ringNumber tại 12:15 == 2; tại 11:59 == 0
+@Test func ringChainWithSnooze()      // snoozes[key(16,.trua)] = oct(16,12,11) (hoãn lúc 12:01) → ringTimes == [12:00, 12:11, 12:21]
+@Test func ringChainCapsAfterLateSnooze() // hoãn lúc 12:21 (until 12:31) sau 3 lần reo → ringTimes == [12:00, 12:10, 12:20]; không có occurrence nào sau oct(16,12,21)
+@Test func expiredSnoozeKeepsChain()  // snoozes until 12:11, now 12:12 → occurrences cho trua == [12:21] (cùng ID như khi lập lúc 12:05)
+@Test func lateIntake()               // uống lúc 12:09 → isLate false; 12:10 → true
+@Test func adherenceSevenDays()       // A sang+toi start 10; mỗi ngày 10..15 uống cả hai cữ, trừ 13 toi; now oct(16,9,0) với 16 sang đã uống → (taken: 12, total: 13)
+```
+
+- [ ] **Step 2: Chạy và xem test thất bại.** Lệnh: `swift test --package-path Packages/MedicineCore`. Kết quả mong đợi: lỗi biên dịch.
+- [ ] **Step 3: Sửa core** cho đúng các interface ở trên, và cập nhật các test cũ cho chạy được với `doses` và `ReminderRule`. Test cũ nào giả định có 3 follow-up thì sửa lại theo chuỗi `maxRings` = 3, tức gồm cả lần reo đầu, và ghi vào report.
+- [ ] **Step 4: Chạy toàn bộ test.** Lệnh như Step 2. Kết quả mong đợi: PASS hết.
+- [ ] **Step 5: Commit:** `feat(core): per-slot doses, skip status, reminder chain, late intakes, adherence`.
+
+---
+
+### Task 10: Nối lõi v3 vào app (dữ liệu, service, báo thức)
+
+**Files:** Modify `Medicine/Data/{Models,AppSettings,DoseService,DemoSeed}.swift`, `Medicine/Alarms/*.swift` và mọi call site trong `Medicine/UI` có dùng `pillsPerDose` hoặc `slotsRaw`.
+
+**Interfaces:**
+- Produces:
+  - `Medication`: thay `pillsPerDose` và `slotsRaw` bằng `slotDoses: [String: Int]`, khoá là `Slot.rawValue`. `plan(calendar:)` dựng `MedPlan.doses` từ trường này và kẹp mỗi giá trị trong khoảng 0…6. Thêm `scheduleText: String`, ví dụ "Trưa 1 viên, tối 1 viên": chữ đầu viết hoa, xếp theo thứ tự cữ.
+  - `@Model SkipRecord { dayID: String; slotRaw: String; at: Date }`, được thêm vào `AppModel.container`.
+  - `AppSettings` thêm `reminder: ReminderRule = .standard`. Decode bằng `decodeIfPresent` để settings đã lưu từ trước vẫn đọc được.
+  - `DoseService`:
+    - `snapshot` điền `skips` và `reminder`.
+    - Thêm `skip(_ key:)`: chỉ chạy khi cữ đang `.due` hoặc `.snoozed`; xoá các snooze của cữ rồi gọi `didChange`.
+    - Thêm `unskip(_ key:)`.
+    - `confirm` ghi `pills = med.plan().pills(at: key.slot)`.
+    - `snooze` dùng `reminder.interval`.
+  - `DoseService.defaultPrescription() -> Prescription`: lấy đơn duy nhất, hoặc tạo đơn tên "Tủ thuốc" nếu chưa có.
+  - `DemoSeed` dùng `slotDoses`, thêm một lần uống trễ hôm qua lúc 12:20 và một cữ bỏ qua hôm kia.
+  - `AlarmScheduler` và các intent dùng `reminder` từ snapshot.
+- [ ] **Step 1: Sửa code** theo các interface ở trên.
+- [ ] **Step 2: Kiểm tra build.** Build app với 0 cảnh báo, rồi chạy `swift test`.
+- [ ] **Step 3: Kiểm tra trên simulator.** Chạy với `-seedDemo`: Hôm nay phải hiện đúng như trước. Thêm một self-test DEBUG tạm để kiểm tra ba việc, rồi xoá trước khi commit:
+  - `skip` làm cữ chuyển sang `.skipped` và không còn báo thức nào của cữ đó trong `AlarmManager.shared.alarms`;
+  - `unskip` đưa cữ về trạng thái trước đó;
+  - liều ghi theo từng cữ, ví dụ cữ Tối của thuốc xoang ghi 2 viên.
+- [ ] **Step 4: Commit:** `feat(data): wire v3 core into data, service and alarms`.
+
+---
+
+### Task 11: Hôm nay và Báo thức theo v3, màn Reo lại, tab có chấm báo
+
+**Files:** Modify `Medicine/UI/Today/TodayView.swift`, `UI/Theme.swift`, `UI/RootView.swift`, `UI/Dose/DoseAlarmView.swift`. Create `UI/Settings/SettingsView.swift`. Chuyển màn Cài đặt vào thư mục này; nếu chưa có thì tạo mới.
+
+**Interfaces:**
+- Consumes: Task 9–10 (`ringNumber`, `.skipped`, `skip/unskip`, `reminder`).
+- Produces: `SettingsView`, được Hôm nay mở bằng `NavigationLink` hoặc sheet.
+
+- [ ] **Step 1: Sửa Hôm nay** theo mục "Hôm nay" của spec v3:
+  - Nút "Cài đặt" ở góc trên bên phải.
+  - Thẻ nổi bật chỉ một ảnh.
+  - `StatusLabel` thêm biến thể nhãn ngắn cho dòng trong bảng, theo đúng bảng trong spec v3. Biến thể dài vẫn dùng cho thẻ nổi bật.
+  - Dòng "Bỏ qua" có hộp hoàn tác "Bấm nhầm, chưa bỏ qua".
+  - Tab Tủ thuốc có chấm `#C77700` khi có thuốc sắp hết. Dùng badge của SwiftUI hoặc overlay, miễn là thấy được.
+- [ ] **Step 2: Thêm biến thể Reo lại** vào `DoseAlarmView`, dùng khi `ringNumber ≥ 2`. Bố cục và chữ theo spec v3. Ở lần nhắc cuối (`ringNumber ≥ maxRings`), nút phụ là "Bỏ qua cữ này": gọi `skip` rồi đóng màn.
+- [ ] **Step 3: Viết `SettingsView`** theo mục "Cài đặt" của spec v3. Mỗi thay đổi đều `save()` rồi gọi `didChange`.
+- [ ] **Step 4: Kiểm tra trên simulator** với `-seedDemo`. Chụp màn hình các trạng thái sau:
+  - Hôm nay với nhãn ngắn và nút Cài đặt;
+  - màn Reo lại ở lần 2 và ở lần cuối; được phép dùng launch argument DEBUG tạm để giả thời gian, nhớ xoá trước khi commit;
+  - Bỏ qua → dòng cữ hiện "Bỏ qua";
+  - màn Cài đặt.
+- [ ] **Step 5: Commit:** `feat(ui): v3 Today, re-alarm variant, settings`.
+
+---
+
+### Task 12: Tủ thuốc phẳng, chi tiết thuốc, "Đã mua thêm"
+
+**Files:** Create `Medicine/UI/Cabinet/CabinetView.swift`, `MedicationDetailView.swift`. Modify `RootView.swift` để thay placeholder của tab.
+
+**Interfaces:**
+- Consumes: `Medication.scheduleText`, `Snapshot.remaining/daysCovered/lastCoveredDay`, `DoseService.restock/didChange`, `AppSettings.lowStockDays`.
+- Produces:
+  - `MedicationDetailView(med:)`. Thẻ sắp hết trên Hôm nay chạm vào sẽ mở view này.
+  - Một chỗ nối "Đã mua thêm" vào `PillCountView`. Task 13 sẽ tạo `PillCountView`; tới lúc đó dùng Stepper nhập tay.
+- [ ] **Step 1: Viết `CabinetView`** theo mục "Tủ thuốc (phẳng)" của spec v3. Nút "+ Thêm thuốc" để trống cho Task 13. Thuốc xếp theo `shownName`.
+- [ ] **Step 2: Viết `MedicationDetailView`:**
+  - Ảnh, số viên còn, lịch uống, dòng "Đủ đến ngày d tháng M".
+  - Picker "Khi uống gần nhau": "Cảnh báo" kèm Stepper "Cách ít nhất N giờ" (1–12), hoặc "Không cảnh báo".
+  - Mười lần uống gần nhất, ví dụ "Thứ Năm 15/10 · Sáng · 12:20".
+  - "Sửa": tên, và số viên từng cữ bằng cùng thành phần +/− ở bước 2 của Task 13. Nếu Task 13 chưa có thì dựng thành phần đó ngay ở đây, đặt trong `UI/Shared/SlotDosePicker.swift` để Task 13 dùng lại.
   - "Xoá thuốc", có hộp xác nhận.
-- [ ] **Step 4: Viết `SettingsView`:**
-  - Ba `DatePicker(.hourAndMinute)` cho giờ Sáng, Trưa, Tối.
-  - Stepper "Báo sắp hết khi còn đủ N ngày", từ 1 đến 10.
-  - Mỗi thay đổi đều `save()` rồi gọi `didChange`.
-- [ ] **Step 5: Kiểm tra trên simulator.** Chạy với `-seedDemo`. Mở Tủ thuốc → Đơn bao tử → Canxi D3 → Mua thêm 30 viên. Thẻ cảnh báo trên Hôm nay phải biến mất. Đổi giờ Tối thành 19:00: Hôm nay hiện "Tối · 19:00". Chụp màn hình.
-- [ ] **Step 6: Commit:** `feat(ui): cabinet, prescription and medication detail, settings`.
+- [ ] **Step 3: Nối thẻ sắp hết trên Hôm nay** vào `MedicationDetailView`.
+- [ ] **Step 4: Kiểm tra trên simulator** với `-seedDemo`. Tủ thuốc phải có thẻ Canxi sắp hết; bấm "Đã mua thêm" rồi nhập 30 viên thì hộp sắp hết biến mất và chấm trên tab cũng biến mất. Mở chi tiết thuốc. Chụp màn hình.
+- [ ] **Step 5: Commit:** `feat(ui): flat cabinet, medication detail, restock`.
 
 ---
 
-### Task 10: Lịch sử
+### Task 13: Thêm thuốc 2 bước (ảnh, đếm tay, chọn cữ)
 
-**Files:** Create `Medicine/UI/History/HistoryView.swift`
-
-**Interfaces:**
-- Consumes: `DoseService.snapshot(meds:)` với danh sách thuốc của một đơn, `keys(on:)`, `status(of:)`, `lastCoveredDay`.
-
-- [ ] **Step 1: Viết `HistoryView`** theo mục "Lịch sử" trong spec:
-  - Chọn đơn: segmented khi có ≤ 3 đơn, `Picker(.menu)` khi nhiều hơn.
-  - Các ngày chạy từ `max(ngày bắt đầu đơn, hôm nay - 14)` tới `lastCoveredDay` muộn nhất trong các thuốc của đơn.
-  - Tiêu đề ngày: "Hôm nay, 16 tháng 10", hoặc "Thứ Năm, 15 tháng 10" cho các ngày khác.
-  - Mỗi dòng là một cữ kèm `StatusLabel`.
-  - Lúc mở màn, cuộn tới hôm nay bằng `ScrollViewReader`.
-  - Chạm dòng cữ đã uống thì mở confirmationDialog có nút "Bấm nhầm, chưa uống", gọi `undo`, giống Hôm nay.
-- [ ] **Step 2: Kiểm tra trên simulator.** Chạy với `-seedDemo`, mở Lịch sử. Hôm nay phải có Sáng "Đã uống lúc 8:05", các ngày sắp tới hiện giờ cữ, và chọn được đơn xoang. Chụp màn hình.
-- [ ] **Step 3: Commit:** `feat(ui): history by prescription`.
-
----
-
-### Task 11: Luồng tạo đơn (nhập tay và chọn ảnh)
-
-**Files:** Create `Medicine/UI/NewRx/NewRxFlow.swift`
-
-**Interfaces:**
-- Consumes: models, `DoseService.didChange`, `Snapshot.lastCoveredDay` (cho màn xem lại, dùng một `MedPlan` tạm).
-- Produces:
-  - `NewRxFlow(prescription: Prescription?)`: `nil` thì tạo đơn mới, có đơn thì thêm thuốc vào đơn đó.
-  - Bước đếm viên là một chỗ trống gọi `PillCountView(photos: [Data], onDone: (Int) -> Void)`. Tới Task 12, bước này chỉ là một Stepper.
-
-- [ ] **Step 1: Viết các bước** trong `NavigationStack(path:)`. Mỗi bước có một câu hỏi và một `BigButton("Tiếp")`.
-  1. **Tên đơn và ngày bắt đầu** (bỏ qua khi thêm vào đơn có sẵn):
-     - Ô nhập có placeholder "Ví dụ: Đơn bao tử". Để trống thì đặt "Đơn thuốc ngày d/M".
-     - "Bắt đầu từ": DatePicker kiểu ngày, mặc định hôm nay.
-  2. **"Chụp ảnh vỉ thuốc"**:
-     - "Chụp ảnh": dùng `UIImagePickerController` với `.camera`, ẩn khi không có camera.
-     - "Chọn ảnh có sẵn": `PhotosPicker`.
-     - "Không chụp, nhập tay".
-  3. **"Có bao nhiêu viên?"**: `PillCountView` hoặc Stepper lớn, có nút +/− cao 60pt.
-     - Có lựa chọn "Thuốc gói 7 viên": khi bật thì nhập số gói và tổng = số gói × 7.
-     - Tổng phải ≥ 1.
-  4. **"Tên thuốc (không bắt buộc)"**: ô nhập, kèm `LinkButton("Bỏ qua")`.
-  5. **"Uống cữ nào, mỗi cữ mấy viên?"**:
-     - Ba dòng tích lớn "Sáng · 8:00", "Trưa · 12:00", "Tối · 18:30", lấy giờ từ `AppSettings`.
-     - Stepper số viên mỗi cữ, mặc định 1.
-     - Cần chọn ít nhất một cữ.
-  6. **Xem lại**:
-     - Ảnh, tên, dòng "1 viên mỗi cữ · Sáng, Tối".
-     - Dòng "Tổng 30 viên · đủ 15 ngày, đến ngày 31 tháng 10", dùng ngày bắt đầu làm `now` khi đơn bắt đầu ở tương lai.
-     - Nút "Lưu và thêm thuốc khác" quay lại bước 2. Nút "Lưu, xong đơn này" đóng luồng.
-     - Mỗi lần lưu đều gọi `didChange`.
-     - `Medication.startDate` lấy ngày bắt đầu của đơn khi tạo đơn mới. Khi thêm thuốc vào đơn có sẵn, lấy `max(hôm nay, ngày bắt đầu đơn)`.
-- [ ] **Step 2: Nối các nút đã để trống.** Nút "Thêm đơn thuốc" ở Hôm nay (trạng thái trống) và ở Tủ thuốc, cùng nút "Thêm thuốc vào đơn", giờ mở `NewRxFlow`.
-- [ ] **Step 3: Kiểm tra trên simulator.** Xoá app để không còn dữ liệu, mở lại. Tạo đơn "Đơn thử", nhập tay 20 viên, chọn Sáng và Tối, mỗi cữ 1 viên. Màn xem lại phải ghi "đủ 10 ngày". Lưu xong, Hôm nay hiện cữ và Tủ thuốc có đơn. Chụp màn hình.
-- [ ] **Step 4: Commit:** `feat(ui): new prescription flow`.
-
----
-
-### Task 12: Đếm viên từ ảnh
-
-**Files:** Create `Medicine/UI/NewRx/PillCounter.swift`, `PillCountView.swift`. Modify `NewRxFlow.swift` (bước 3) và `MedicationDetailView.swift` (Mua thêm).
+**Files:** Create `Medicine/UI/NewMed/NewMedFlow.swift`, `PillCountView.swift`, và `UI/Shared/SlotDosePicker.swift` nếu Task 12 chưa tạo. Modify `CabinetView.swift`, `TodayView.swift` (nút trạng thái trống) và `MedicationDetailView.swift` ("Đã mua thêm").
 
 **Interfaces:**
 - Produces:
-  - `enum PillCounter { static func detect(in image: CGImage) async throws -> [CGRect] }`. Kết quả là các hộp đã chuẩn hoá về 0…1, gốc toạ độ ở góc trên bên trái.
-  - `PillCountView(photos: [Data], onDone: (Int) -> Void)`.
+  - `PillCountView(mode: .new | .restock, onDone: (photos: [Data], count: Int) -> Void)`.
+  - `NewMedFlow()`: lưu một `Medication` vào `DoseService.defaultPrescription()`, `startDate` = hôm nay.
+- [ ] **Step 1: Viết `PillCountView`** theo Bước 1 của mục "Thêm thuốc: 2 bước" trong spec v3:
+  - Hỏi nguồn ảnh: `UIImagePickerController` với `.camera`, ẩn khi không có camera; `PhotosPicker`; hoặc nhập tay.
+  - Ảnh 320pt kèm nhãn "Đếm được N viên". Tới Task 14, N luôn là 0 và nhãn ghi "Mẹ nhập số viên nhé".
+  - Tên thuốc, ẩn ở chế độ restock.
+  - Số viên với nút −/+, cộng thêm "Chụp thêm vỉ khác" và công tắc "Thuốc gói 7 viên".
+  - "Tiếp tục" / "Chụp lại".
+  - Ảnh lưu dạng JPEG đã thu nhỏ, cạnh dài 1200px, chất lượng 0.8, để giảm chi phí giải mã sau này.
+- [ ] **Step 2: Viết Bước 2** bằng `SlotDosePicker`:
+  - Dòng tóm tắt theo đúng câu trong spec v3, với Y = `Int(N / X)` lấy phần nguyên.
+  - Nút "Lưu thuốc" khoá khi chưa chọn cữ. Bấm vào thì lưu, gọi `didChange`, rồi đóng luồng về Tủ thuốc.
+- [ ] **Step 3: Nối các nút.** "+ Thêm thuốc" ở Tủ thuốc, nút trống "Thêm thuốc" ở Hôm nay (đổi chữ từ "Thêm đơn thuốc"), và "Đã mua thêm" ở chế độ restock, nút này gọi `restock(med, pills:)`.
+- [ ] **Step 4: Kiểm tra trên simulator.**
+  - Xoá app để không còn dữ liệu.
+  - Thêm thuốc: nhập tay 30 viên; chọn Sáng 1 và Tối 1. Dòng tóm tắt phải là "Mỗi ngày 2 viên. 30 viên đủ khoảng 15 ngày.".
+  - Lưu xong, Tủ thuốc có thuốc đó và Hôm nay hiện cữ.
+  - Thêm một ảnh qua `xcrun simctl addmedia` rồi chọn nó.
+  - Chụp màn hình.
+- [ ] **Step 5: Commit:** `feat(ui): two-step add medication flow`.
+
+---
+
+### Task 14: Đếm viên trên máy (Vision)
+
+**Files:** Create `Medicine/UI/NewMed/PillCounter.swift`. Modify `PillCountView.swift`.
+
+**Interfaces:**
+- Produces: `enum PillCounter { static func detect(in image: CGImage) async throws -> [CGRect] }`. Các hộp chuẩn hoá về 0…1, gốc toạ độ ở góc trên bên trái.
 
 - [ ] **Step 1: Viết `PillCounter`.**
   - Dùng Vision `GenerateForegroundInstanceMaskRequest`. Số viên là `observation.allInstances.count`.
-  - Hộp bao của từng instance tính bằng cách quét `instanceMask` (giá trị điểm ảnh là số thứ tự instance).
+  - Hộp của từng instance tính bằng cách quét `instanceMask`.
   - Không có observation thì trả `[]`.
-  - Thêm comment `ponytail:`: vỉ thuốc chưa tách thường bị đếm thành 1, mẹ sửa bằng nút +/−. Nếu sai nhiều thì đổi sang một mô hình Core ML riêng.
-- [ ] **Step 2: Viết `PillCountView`.**
-  - Mỗi ảnh hiển thị với vòng tròn accent đánh dấu từng hộp đếm được, kèm dòng "App đếm được N viên".
-  - Có tổng cộng dồn của mọi ảnh, sửa bằng nút "−" và "+" cao 60pt có chữ.
-  - Nút `LinkButton("Chụp thêm vỉ khác")` thêm ảnh và cộng dồn.
-  - Đếm lỗi thì hiện "Không đếm được, mẹ nhập số viên nhé" và để tổng bằng 0 cho mẹ nhập.
-  - `BigButton("Đúng rồi, tiếp")` gọi `onDone`.
-- [ ] **Step 3: Nối vào hai chỗ.** Dùng ở bước 3 của `NewRxFlow` khi có ảnh, và ở "Mua thêm thuốc" (chụp rồi cộng vào `restock`).
-- [ ] **Step 4: Kiểm tra trên simulator.**
-  - Kéo một ảnh có vài viên thuốc rời vào app Ảnh của simulator (`xcrun simctl addmedia <udid> <ảnh>`).
-  - Tạo đơn, chọn ảnh đó. Phải có các vòng đánh dấu, số đếm sửa được, và tổng chảy sang màn xem lại.
-  - Chụp màn hình. Số đếm có lệch thì vẫn chấp nhận, miễn sửa được.
+  - Thêm comment `ponytail:`: vỉ thuốc chưa tách thường bị đếm thành 1, mẹ sửa bằng +/−. Nếu sai nhiều thì đổi sang một mô hình Core ML riêng.
+- [ ] **Step 2: Nối vào `PillCountView`.**
+  - Vẽ vòng tròn accent cho từng hộp, nhãn "Đếm được N viên".
+  - Mỗi ảnh có số đếm riêng; tổng mặc định là tổng các số đếm, mẹ sửa bằng +/−.
+  - Đếm lỗi thì hiện "Không đếm được, mẹ nhập số viên nhé" và để tổng bằng 0.
+- [ ] **Step 3: Kiểm tra trên simulator.** `xcrun simctl addmedia` một ảnh có vài viên thuốc rời, chọn ảnh đó. Phải có các vòng đánh dấu, số đếm sửa được, và tổng chảy sang Bước 2. Chụp màn hình. Số đếm có lệch thì vẫn chấp nhận, miễn sửa được.
 - [ ] **Step 5: Commit:** `feat(photo): on-device pill counting with manual correction`.
 
 ---
