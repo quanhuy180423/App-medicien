@@ -51,6 +51,9 @@ final class Medication {
         let trimmed = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "Thuốc \(index + 1)" : trimmed
     }
+
+    /// Tên hiển thị; thuốc không tên được đánh số theo vị trí trong đơn.
+    var shownName: String { displayName(index: prescription?.meds.firstIndex(of: self) ?? 0) }
 }
 
 @Model

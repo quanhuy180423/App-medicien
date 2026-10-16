@@ -17,13 +17,7 @@ struct RootView: View {
         .environment(\.locale, Locale(identifier: "vi_VN"))
         .fullScreenCover(isPresented: Binding(get: { router.presentedDose != nil },
                                               set: { if !$0 { router.presentedDose = nil } })) {
-            // Task 7 thay bằng DoseAlarmView.
-            VStack(spacing: 24) {
-                Text("Cữ \(router.presentedDose?.slot.title.lowercased() ?? "")").font(.largeTitle.weight(.bold))
-                BigButton(title: "Đóng") { router.presentedDose = nil }
-            }
-            .padding(24)
-            .background(Color.bg)
+            if let key = router.presentedDose { DoseAlarmView(key: key).environment(router) }
         }
     }
 }

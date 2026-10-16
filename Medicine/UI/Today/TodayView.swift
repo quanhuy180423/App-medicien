@@ -9,6 +9,7 @@ struct TodayView: View {
     @Query private var meds: [Medication]
     @Query private var records: [IntakeRecord]
     @Query private var snoozes: [DoseSnooze]
+    @State private var undoKey: DoseKey?
 
     var body: some View {
         NavigationStack {
@@ -17,6 +18,12 @@ struct TodayView: View {
             }
             .background(Color.bg)
             .navigationTitle("Hôm nay")
+            .confirmationDialog("Cữ này đã uống rồi", isPresented: Binding(get: { undoKey != nil }, set: { if !$0 { undoKey = nil } }),
+                                titleVisibility: .visible, presenting: undoKey) { key in
+                Button("Bấm nhầm, chưa uống", role: .destructive) { DoseService(context: modelContext).undo(key) }
+            } message: { key in
+                Text("Xoá ghi nhận cữ \(key.slot.title.lowercased()) và trả lại số viên.")
+            }
         }
     }
 
@@ -115,12 +122,18 @@ struct TodayView: View {
         return VStack(spacing: 0) {
             ForEach(Array(keys.enumerated()), id: \.element) { i, key in
                 if i > 0 { Divider().overlay(Color.divider).padding(.leading, 16) }
-                HStack {
+                let status = snap.status(of: key, now: now)
+                let row = HStack {
                     Text(key.slot.title).font(.title2.weight(.semibold))
                     Spacer()
-                    if let status = snap.status(of: key, now: now) { StatusLabel(status: status, slot: key.slot) }
+                    if let status { StatusLabel(status: status, slot: key.slot) }
                 }
                 .padding(16)
+                .contentShape(Rectangle())
+                switch status {
+                case .taken, .partial: Button { undoKey = key } label: { row }.buttonStyle(.plain)
+                default: row
+                }
             }
         }
         .background(.white, in: RoundedRectangle(cornerRadius: 20))

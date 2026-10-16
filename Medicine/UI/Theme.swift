@@ -17,9 +17,12 @@ extension Color {
 }
 
 private struct PressedAccentStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(configuration.isPressed ? Color.accentPressed : Color.accent, in: Capsule())
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }
 
