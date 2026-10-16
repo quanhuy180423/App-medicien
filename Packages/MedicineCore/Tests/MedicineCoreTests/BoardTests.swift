@@ -68,11 +68,33 @@ private let B = med(start: 16, slots: [.trua], total: 30)
     let prior = [take(A, key(16, .sang), at: oct(16, 12, 40))]
     let s = snap([A, B], prior)
     #expect(s.spacingWarnings(at: key(16, .trua), now: oct(16, 13, 0)) == [A.id: oct(16, 12, 40)])
-    #expect(s.spacingWarnings(at: key(16, .trua), now: oct(16, 16, 41)).isEmpty)
+    // Ruling U: ngưỡng là min(4 giờ, 8:00 → 12:00) − 60 phút = 3 giờ, nên hết cảnh báo từ 15:40.
+    #expect(s.spacingWarnings(at: key(16, .trua), now: oct(16, 15, 39)) == [A.id: oct(16, 12, 40)])
+    #expect(s.spacingWarnings(at: key(16, .trua), now: oct(16, 15, 41)).isEmpty)
     #expect(s.lockScreenMedIDs(at: key(16, .trua), now: oct(16, 13, 0)) == [B.id])
     var off = A
     off.spacing = .off
     #expect(snap([off, B], prior).spacingWarnings(at: key(16, .trua), now: oct(16, 13, 0)).isEmpty)
+}
+
+/// Ruling U: Sáng uống đúng giờ không làm Trưa (giờ mặc định) bị cảnh báo.
+@Test func onTimeSangDoesNotWarnTrua() {
+    let s = snap([A, B], [take(A, key(16, .sang), at: oct(16, 8, 5))])
+    let now = oct(16, 12, 0).addingTimeInterval(30)
+    #expect(s.spacingWarnings(at: key(16, .trua), now: now).isEmpty)
+    #expect(Set(s.lockScreenMedIDs(at: key(16, .trua), now: now)) == [A.id, B.id])
+}
+
+@Test func lateSangWarnsTrua() {
+    let s = snap([A, B], [take(A, key(16, .sang), at: oct(16, 11, 0))])
+    #expect(s.spacingWarnings(at: key(16, .trua), now: oct(16, 12, 0)) == [A.id: oct(16, 11, 0)])
+    #expect(s.lockScreenMedIDs(at: key(16, .trua), now: oct(16, 12, 0)) == [B.id])
+}
+
+@Test func lateTruaWarnsToi() {
+    let C = med(start: 16, slots: [.trua, .toi], total: 30)
+    let s = snap([C], [take(C, key(16, .trua), at: oct(16, 16, 0))])
+    #expect(s.spacingWarnings(at: key(16, .toi), now: oct(16, 18, 30)) == [C.id: oct(16, 16, 0)])
 }
 
 @Test func recordFiltersAlreadyTaken() {

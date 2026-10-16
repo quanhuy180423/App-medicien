@@ -90,3 +90,14 @@ private func take(_ m: MedPlan, _ k: DoseKey, at: Date) -> Intake {
     #expect(snap([m]).lastCoveredKey(m, now: oct(16, 7, 0)) == key(16, .toi))
     #expect(snap([m], skips: [key(16, .sang)]).lastCoveredKey(m, now: oct(16, 7, 0)) == key(17, .sang))
 }
+
+/// Cữ uống thiếu chỉ vào tổng khi đã hết hạn.
+@Test func adherenceCountsPartialOnlyAfterCutoff() {
+    let a = med(start: 16, slots: [.sang], total: 30)
+    let b = med(start: 16, slots: [.sang], total: 30)
+    let s = snap([a, b], intakes: [take(a, key(16, .sang), at: oct(16, 8, 1))])
+    let open = s.adherence(days: 1, now: oct(16, 9, 0))
+    #expect(open.taken == 0 && open.total == 0)
+    let closed = s.adherence(days: 1, now: oct(16, 18, 30))
+    #expect(closed.taken == 0 && closed.total == 1)
+}

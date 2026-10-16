@@ -18,3 +18,19 @@ import Foundation
 @Test func keyOrdering() { #expect(key(16, .toi) < key(17, .sang)); #expect(key(16, .sang) < key(16, .trua)) }
 @Test func timeText() { #expect(TimeOfDay(hour: 8, minute: 5).text == "8:05"); #expect(SlotTimes.standard.toi.text == "18:30") }
 @Test func dayStampRejectsInvalidDates() { #expect(DayStamp(id: "2026-02-30") == nil); #expect(DayStamp(id: "2026-2-3") == nil) }
+@Test func customToiMovesCutoff() {
+    var t = SlotTimes.standard
+    t.toi = TimeOfDay(hour: 20, minute: 0)
+    #expect(key(16, .sang).cutoff(times: t, calendar: vnCal) == oct(16, 20, 0))
+    #expect(key(16, .trua).cutoff(times: t, calendar: vnCal) == oct(16, 20, 0))
+}
+@Test func slotTimesOrder() {
+    #expect(SlotTimes.standard.isOrdered)
+    var t = SlotTimes.standard
+    t.toi = TimeOfDay(hour: 7, minute: 0)
+    #expect(!t.isOrdered)
+    t.toi = TimeOfDay(hour: 12, minute: 0)
+    #expect(!t.isOrdered) // trùng giờ Trưa
+    t.toi = TimeOfDay(hour: 12, minute: 1)
+    #expect(t.isOrdered)
+}

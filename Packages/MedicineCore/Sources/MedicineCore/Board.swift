@@ -48,15 +48,18 @@ extension Snapshot {
     }
 
     /// Thuốc chưa ghi nhận ở cữ này mà lần uống trước còn quá gần: ID thuốc → giờ lần uống trước.
+    /// Ruling U: "quá gần" là dưới min(khoảng tối thiểu, khoảng giữa hai giờ cữ) − 60 phút,
+    /// để lần uống đúng giờ (Sáng 8:05 → Trưa 12:00) không bị cảnh báo mỗi ngày.
     public func spacingWarnings(at key: DoseKey, now: Date) -> [UUID: Date] {
         var result: [UUID: Date] = [:]
         for med in scheduledMeds(at: key, now: now) {
             guard case .warn(let hours) = med.spacing else { continue }
             let mine = intakes.filter { $0.medID == med.id }
             guard !mine.contains(where: { $0.key == key }),
-                  let last = mine.filter({ $0.key < key }).map(\.takenAt).max(),
-                  now.timeIntervalSince(last) < hours * 3600 else { continue }
-            result[med.id] = last
+                  let last = mine.filter({ $0.key < key }).max(by: { $0.takenAt < $1.takenAt }) else { continue }
+            let slotGap = key.start(times: times, calendar: calendar).timeIntervalSince(last.key.start(times: times, calendar: calendar))
+            guard now.timeIntervalSince(last.takenAt) < min(hours * 3600, slotGap) - 3600 else { continue }
+            result[med.id] = last.takenAt
         }
         return result
     }
@@ -78,7 +81,8 @@ extension Snapshot {
         intake.takenAt >= intake.key.start(times: times, calendar: calendar).addingTimeInterval(reminder.interval)
     }
 
-    /// Các cữ có thuốc trong `days` ngày tính tới hôm nay: cữ đã kết thúc (đã uống, uống thiếu, bỏ qua, bỏ lỡ) vào `total`, chỉ uống đủ vào `taken`.
+    /// Các cữ có thuốc trong `days` ngày tính tới hôm nay: cữ đã kết thúc (đã uống, uống thiếu đã hết hạn, bỏ qua, bỏ lỡ)
+    /// vào `total`, chỉ uống đủ vào `taken`.
     public func adherence(days: Int, now: Date) -> (taken: Int, total: Int) {
         let today = DayStamp(now, calendar: calendar)
         var taken = 0, total = 0
@@ -86,7 +90,7 @@ extension Snapshot {
             for key in keys(on: today.adding(days: -back, calendar: calendar), now: now) {
                 switch status(of: key, now: now) {
                 case .taken: taken += 1; total += 1
-                case .partial, .skipped, .missed: total += 1
+                case .partial where key.cutoff(times: times, calendar: calendar) <= now, .skipped, .missed: total += 1
                 default: break
                 }
             }

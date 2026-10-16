@@ -45,6 +45,12 @@ public struct SlotTimes: Hashable, Codable, Sendable {
         trua: TimeOfDay(hour: 12, minute: 0),
         toi: TimeOfDay(hour: 18, minute: 30))
 
+    /// Sáng < Trưa < Tối. Sai thứ tự thì giờ Tối (hạn của Sáng, Trưa) đến trước và làm im các cữ kia.
+    public var isOrdered: Bool {
+        let m = Slot.allCases.map { self[$0].hour * 60 + self[$0].minute }
+        return m[0] < m[1] && m[1] < m[2]
+    }
+
     public subscript(_ slot: Slot) -> TimeOfDay {
         switch slot {
         case .sang: sang
