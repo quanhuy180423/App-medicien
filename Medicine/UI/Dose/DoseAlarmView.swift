@@ -35,7 +35,7 @@ struct DoseAlarmView: View {
     /// Thuốc của cữ chưa được ghi nhận.
     private var pending: [(plan: MedPlan, med: Medication)] {
         _ = records.count
-        let snap = service.snapshot(meds: meds)
+        let snap = service.snapshot()
         return snap.scheduledMeds(at: key, now: .now)
             .filter { p in !snap.intakes.contains { $0.medID == p.id && $0.key == key } }
             .compactMap { p in meds.first { $0.id == p.id }.map { (p, $0) } }
@@ -45,7 +45,7 @@ struct DoseAlarmView: View {
     private func alarm(now: Date) -> some View {
         let pending = pending
         let chosen = pending.filter { ticked.contains($0.plan.id) }
-        let snap = service.snapshot(meds: meds)
+        let snap = service.snapshot()
         let ring = snap.ringNumber(of: key, now: now)
         // Cữ uống thiếu (mở từ "Uống nốt") im lặng: không reo, không hoãn, không bỏ qua, nên luôn dùng bố cục thường.
         let partial: Bool = { if case .partial = snap.status(of: key, now: now) { true } else { false } }()
@@ -145,7 +145,7 @@ struct DoseAlarmView: View {
     }
 
     private func resetTicks() {
-        let snap = service.snapshot(meds: meds)
+        let snap = service.snapshot()
         warnings = snap.spacingWarnings(at: key, now: .now)
         ticked = Set(pending.map(\.plan.id)).subtracting(warnings.keys)
     }

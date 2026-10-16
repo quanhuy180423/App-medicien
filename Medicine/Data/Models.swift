@@ -8,12 +8,54 @@ final class Prescription {
     var startDate: Date
     var createdAt: Date
     @Relationship(deleteRule: .cascade, inverse: \Medication.prescription) var meds: [Medication] = []
+    @Relationship(deleteRule: .cascade, inverse: \Course.group) var courses: [Course] = []
 
     init(name: String, startDate: Date, createdAt: Date = .now) {
         self.name = name
         self.startDate = startDate
         self.createdAt = createdAt
     }
+
+    /// Đợt có ngày bắt đầu muộn nhất.
+    var currentCourse: Course? { courses.max { $0.startDate < $1.startDate } }
+
+    /// Nhóm đang dùng: đợt mới nhất chưa kết thúc.
+    var isActive: Bool { currentCourse?.isOpen == true }
+}
+
+enum CourseEnd: String {
+    case cured, stopped
+
+    var title: String {
+        switch self {
+        case .cured: "Hết bệnh"
+        case .stopped: "Ngưng thuốc"
+        }
+    }
+}
+
+/// Một lần dùng của nhóm; thuốc của đợt đã kết thúc không còn xếp lịch.
+@Model
+final class Course {
+    var id: UUID = UUID()
+    var startDate: Date
+    var endDate: Date?
+    var endReasonRaw: String?
+    var autoClosed: Bool = false
+    var rating: Int?
+    var note: String?
+    /// Chỉ có ở đợt tạo bằng "Dùng lại".
+    var plannedDoses: Int?
+    var ratingDismissed: Bool = false
+    var group: Prescription?
+    @Relationship(inverse: \Medication.course) var meds: [Medication] = []
+
+    init(startDate: Date, plannedDoses: Int? = nil) {
+        self.startDate = startDate
+        self.plannedDoses = plannedDoses
+    }
+
+    var isOpen: Bool { endDate == nil }
 }
 
 @Model
@@ -28,6 +70,7 @@ final class Medication {
     /// nil ứng với `Spacing.off`.
     var spacingMinHours: Double?
     var prescription: Prescription?
+    var course: Course?
 
     init(name: String? = nil, photo: Data? = nil, slotDoses: [Slot: Int], totalPills: Int,
          startDate: Date, spacingMinHours: Double? = 4) {
@@ -39,17 +82,20 @@ final class Medication {
         self.spacingMinHours = spacingMinHours
     }
 
-    func plan(calendar: Calendar = .current) -> MedPlan {
+    /// Lịch bắt đầu từ cữ chưa tới giờ đầu tiên; đợt đã kết thúc thì dừng ở cữ cuối cùng đã tới giờ lúc kết thúc.
+    func plan(calendar: Calendar, times: SlotTimes) -> MedPlan {
         let doses = Dictionary(uniqueKeysWithValues: slotDoses.compactMap { raw, n in
             Slot(rawValue: raw).map { ($0, min(max(n, 0), 6)) }
         })
-        return MedPlan(id: id, startDay: DayStamp(startDate, calendar: calendar), doses: doses,
-                       totalPills: max(totalPills, 0), spacing: spacingMinHours.map { .warn(minHours: $0) } ?? .off)
+        return MedPlan(id: id, startDay: DayStamp(startDate, calendar: calendar),
+                       startKey: .firstStarting(atOrAfter: startDate, times: times, calendar: calendar),
+                       endKey: course?.endDate.map { .lastStarting(atOrBefore: $0, times: times, calendar: calendar) },
+                       doses: doses, totalPills: max(totalPills, 0), spacing: spacingMinHours.map { .warn(minHours: $0) } ?? .off)
     }
 
     /// "Trưa 1 viên, tối 1 viên"
     var scheduleText: String {
-        let p = plan()
+        let p = plan(calendar: .current, times: AppSettings.load().times)
         let text = Slot.allCases.filter { p.pills(at: $0) >= 1 }
             .map { "\($0.title.lowercased()) \(p.pills(at: $0)) viên" }.joined(separator: ", ")
         return text.prefix(1).uppercased() + text.dropFirst()
@@ -60,8 +106,8 @@ final class Medication {
         return trimmed.isEmpty ? "Thuốc \(index + 1)" : trimmed
     }
 
-    /// Tên hiển thị; thuốc không tên được đánh số theo vị trí trong đơn.
-    var shownName: String { displayName(index: prescription?.meds.firstIndex(of: self) ?? 0) }
+    /// Tên hiển thị; thuốc không tên được đánh số theo vị trí trong đợt (bản sao "Dùng lại" không đếm thuốc đợt cũ).
+    var shownName: String { displayName(index: (course?.meds ?? prescription?.meds)?.firstIndex(of: self) ?? 0) }
 }
 
 @Model
@@ -111,7 +157,11 @@ enum AppModel {
     /// Dùng chung cho giao diện và intent; không có phương án dự phòng trong bộ nhớ vì sẽ làm mất dữ liệu.
     static let container: ModelContainer = {
         do {
-            return try ModelContainer(for: Prescription.self, Medication.self, IntakeRecord.self, DoseSnooze.self, SkipRecord.self)
+            let container = try ModelContainer(for: Prescription.self, Course.self, Medication.self, IntakeRecord.self,
+                                               DoseSnooze.self, SkipRecord.self)
+            // Trước mọi lần đọc (kể cả intent chạy khi chưa mở giao diện): thuốc chưa có đợt bị coi là ngưng, sẽ tắt nhầm báo thức.
+            DoseService(context: container.mainContext).ensureCourses()
+            return container
         } catch {
             fatalError("Không tạo được kho dữ liệu SwiftData: \(error)")
         }

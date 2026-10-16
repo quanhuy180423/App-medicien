@@ -43,7 +43,7 @@ struct MedicationDetailView: View {
     private var content: some View {
         let service = DoseService(context: modelContext)
         let snap = service.snapshot(meds: [med])
-        let plan = med.plan(calendar: snap.calendar)
+        let plan = med.plan(calendar: snap.calendar, times: snap.times)
         let left = snap.remaining(plan)
         let end = snap.lastCoveredDay(plan, now: .now)
         return ScrollView {
@@ -158,7 +158,7 @@ private struct EditSheet: View {
     init(med: Medication) {
         self.med = med
         _name = State(initialValue: med.name ?? "")
-        let plan = med.plan()
+        let plan = med.plan(calendar: .current, times: AppSettings.load().times)
         _doses = State(initialValue: Dictionary(uniqueKeysWithValues: plan.slots.map { ($0, plan.pills(at: $0)) }))
     }
 

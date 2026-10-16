@@ -2,7 +2,7 @@ import MedicineCore
 import SwiftData
 import SwiftUI
 
-/// "Thêm thuốc" 2 bước: ảnh và số viên, rồi chọn cữ. Lưu vào đơn mặc định, bắt đầu từ hôm nay.
+/// "Thêm thuốc" 2 bước: ảnh và số viên, rồi chọn cữ. Lưu vào nhóm đang dùng mới nhất, bắt đầu từ cữ kế tiếp.
 struct NewMedFlow: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -59,9 +59,13 @@ struct NewMedFlow: View {
         let service = DoseService(context: modelContext)
         let med = Medication(name: trimmedName.isEmpty ? nil : trimmedName, photo: draft.photos.first,
                              slotDoses: draft.doses, totalPills: draft.count, startDate: .now, spacingMinHours: 4)
-        modelContext.insert(med)
-        med.prescription = service.defaultPrescription()
-        service.didChange()
+        service.addMedication(med, to: targetCourse(service))
         dismiss()
+    }
+
+    // ponytail: tạm, Task 3 thay bằng NewMedFlow(course:)
+    private func targetCourse(_ service: DoseService) -> Course {
+        let groups = (try? modelContext.fetch(FetchDescriptor<Prescription>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)]))) ?? []
+        return groups.first(where: \.isActive)?.currentCourse ?? service.createGroup(name: "Tủ thuốc", start: .now).currentCourse!
     }
 }

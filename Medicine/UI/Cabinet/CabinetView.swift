@@ -44,7 +44,7 @@ struct CabinetView: View {
     }
 
     private func medCard(_ med: Medication, snap: Snapshot, now: Date, low: Bool) -> some View {
-        let plan = med.plan(calendar: snap.calendar)
+        let plan = med.plan(calendar: snap.calendar, times: snap.times)
         let left = snap.remaining(plan)
         let days = snap.daysCovered(plan, now: now)
         return Card {

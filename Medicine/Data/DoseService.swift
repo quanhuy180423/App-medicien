@@ -18,9 +18,15 @@ final class DoseService {
         }()
     }
 
+    /// Mọi thuốc, kể cả của đợt đã kết thúc: cho Lịch sử theo ngày.
+    func allMedsSnapshot() -> Snapshot {
+        snapshot(meds: (try? context.fetch(FetchDescriptor<Medication>())) ?? [])
+    }
+
+    /// `meds == nil`: chỉ thuốc của đợt đang mở, dùng cho báo thức, Hôm nay và sắp hết.
     func loadSnapshot(meds: [Medication]? = nil) throws -> Snapshot {
         let calendar = Calendar.current
-        let meds = try meds ?? context.fetch(FetchDescriptor<Medication>())
+        let meds = try meds ?? openCourseMeds()
         let ids = Set(meds.map(\.id))
         let intakes = try context.fetch(FetchDescriptor<IntakeRecord>()).compactMap { r -> Intake? in
             guard ids.contains(r.medID), let key = Self.key(dayID: r.dayID, slotRaw: r.slotRaw) else { return nil }
@@ -32,7 +38,7 @@ final class DoseService {
         }
         let skips = try Set(context.fetch(FetchDescriptor<SkipRecord>()).compactMap { Self.key(dayID: $0.dayID, slotRaw: $0.slotRaw) })
         let settings = AppSettings.load()
-        return Snapshot(meds: meds.map { $0.plan(calendar: calendar) }, intakes: intakes, snoozes: snoozes, skips: skips,
+        return Snapshot(meds: meds.map { $0.plan(calendar: calendar, times: settings.times) }, intakes: intakes, snoozes: snoozes, skips: skips,
                         times: settings.times, calendar: calendar, reminder: settings.reminder)
     }
 
@@ -94,14 +100,146 @@ final class DoseService {
         didChange()
     }
 
-    /// Đơn duy nhất (ẩn khỏi giao diện) chứa mọi thuốc; chưa có thì tạo "Tủ thuốc". Người gọi lưu qua `didChange`.
-    func defaultPrescription() -> Prescription {
-        var descriptor = FetchDescriptor<Prescription>(sortBy: [SortDescriptor(\.createdAt)])
-        descriptor.fetchLimit = 1
-        if let existing = (try? context.fetch(descriptor))?.first { return existing }
-        let rx = Prescription(name: "Tủ thuốc", startDate: .now)
-        context.insert(rx)
-        return rx
+    // MARK: - Nhóm và đợt
+
+    /// Mỗi nhóm chưa có đợt (dữ liệu trước khi có đợt) được một đợt mở chứa mọi thuốc của nó. Chạy lại không đổi gì.
+    func ensureCourses() {
+        let groups: [Prescription]
+        do { groups = try context.fetch(FetchDescriptor<Prescription>()) } catch { return Self.report("ensureCourses fetch failed", error) }
+        let bare = groups.filter(\.courses.isEmpty)
+        guard !bare.isEmpty else { return }
+        for group in bare {
+            let course = Course(startDate: group.startDate)
+            context.insert(course)
+            course.group = group
+            group.meds.forEach { $0.course = course }
+        }
+        do { try context.save() } catch { Self.report("ensureCourses save failed", error) }
+    }
+
+    /// Bắt đầu hôm nay (hoặc ngày đã qua) thì tính từ lúc này; ngày sau thì từ 0:00 ngày đó.
+    private static func startDate(_ day: Date, now: Date) -> Date {
+        let midnight = Calendar.current.startOfDay(for: day)
+        return midnight > now ? midnight : now
+    }
+
+    func createGroup(name: String, start: Date, now: Date = .now) -> Prescription {
+        let startDate = Self.startDate(start, now: now)
+        let group = Prescription(name: name, startDate: startDate, createdAt: now)
+        let course = Course(startDate: startDate)
+        context.insert(group)
+        context.insert(course)
+        course.group = group
+        didChange()
+        return group
+    }
+
+    /// Thuốc thêm sau bắt đầu từ ngày muộn hơn trong hai ngày: lúc thêm và ngày bắt đầu của đợt.
+    func addMedication(_ med: Medication, to course: Course, now: Date = .now) {
+        med.startDate = max(now, course.startDate)
+        context.insert(med)
+        med.course = course
+        med.prescription = course.group
+        didChange()
+    }
+
+    func rename(_ group: Prescription, to name: String) {
+        group.name = name
+        didChange()
+    }
+
+    /// Chỉ đổi được khi đợt chưa có lần uống nào (đọc lỗi cũng coi là đã có).
+    func setStart(_ course: Course, to day: Date, now: Date = .now) -> Bool {
+        let ids = Set(course.meds.map(\.id))
+        guard let taken = try? context.fetchCount(FetchDescriptor<IntakeRecord>(predicate: #Predicate { ids.contains($0.medID) })),
+              taken == 0 else { return false }
+        let start = Self.startDate(day, now: now)
+        course.startDate = start
+        course.meds.forEach { $0.startDate = start }
+        if course.group?.courses.count == 1 { course.group?.startDate = start }
+        didChange()
+        return true
+    }
+
+    /// Đợt đã kết thúc thì không đổi; thuốc của đợt dừng ở cữ cuối cùng đã tới giờ lúc `at`.
+    func endCourse(_ course: Course, reason: CourseEnd, at: Date = .now) {
+        guard close(course, reason: reason, at: at) else { return }
+        didChange()
+    }
+
+    private func close(_ course: Course, reason: CourseEnd, at: Date) -> Bool {
+        guard course.isOpen else { return false }
+        course.endDate = at
+        course.endReasonRaw = reason.rawValue
+        return true
+    }
+
+    func rate(_ course: Course, rating: Int?, note: String?) {
+        course.rating = rating.map { min(max($0, 1), 10) }
+        course.note = note
+        didChange()
+    }
+
+    func dismissRating(_ course: Course) {
+        course.ratingDismissed = true
+        didChange()
+    }
+
+    /// Đóng ("Hết bệnh", tự động) mọi đợt đang mở có thuốc mà không còn cữ nào phải uống.
+    /// Trả `true` khi có đợt vừa đóng (đã lưu qua `didChange`).
+    @discardableResult
+    func closeFinishedCourses(now: Date = .now) -> Bool {
+        let courses: [Course], snap: Snapshot
+        do {
+            courses = try context.fetch(FetchDescriptor<Course>()).filter(\.isOpen)
+            snap = try loadSnapshot()
+        } catch { Self.report("closeFinishedCourses fetch failed", error); return false }
+        var closed = false
+        // Nhóm vừa tạo chưa có thuốc thì chưa xong.
+        for course in courses where !course.meds.isEmpty {
+            let ids = Set(course.meds.map(\.id))
+            guard snap.isFinished(ids, now: now) else { continue }
+            let last = snap.intakes.filter { ids.contains($0.medID) }.map(\.key).max()
+            guard close(course, reason: .cured, at: last?.start(times: snap.times, calendar: snap.calendar) ?? now) else { continue }
+            course.autoClosed = true
+            closed = true
+        }
+        if closed { didChange() }
+        return closed
+    }
+
+    /// Đợt mới của nhóm với bản sao từng thuốc của đợt gần nhất; thuốc đợt cũ giữ nguyên để lịch sử không đổi.
+    func reuse(_ group: Prescription, doses: Int, perDay: Int, now: Date = .now) -> Course {
+        precondition(doses >= 1, "doses must be >= 1")
+        let slots = ReuseMath.slots(perDay: perDay)
+        let previous = group.currentCourse?.meds ?? []
+        let course = Course(startDate: now, plannedDoses: doses)
+        context.insert(course)
+        course.group = group
+        for old in previous {
+            let perDose = max(old.slotDoses.values.max() ?? 1, 1)
+            let med = Medication(name: old.name, photo: old.photo,
+                                 slotDoses: Dictionary(uniqueKeysWithValues: slots.map { ($0, perDose) }),
+                                 totalPills: doses * perDose, startDate: now, spacingMinHours: old.spacingMinHours)
+            context.insert(med)
+            med.course = course
+            med.prescription = group
+        }
+        didChange()
+        return course
+    }
+
+    private static var reportedOrphans = false
+
+    /// Thuốc không có đợt (không nên có sau `ensureCourses`) bị coi là ngưng và chỉ báo một lần.
+    private func openCourseMeds() throws -> [Medication] {
+        let all = try context.fetch(FetchDescriptor<Medication>())
+        let orphans = all.filter { $0.course == nil }.count
+        if orphans > 0, !Self.reportedOrphans {
+            Self.reportedOrphans = true
+            Self.report("medications without course", orphans)
+        }
+        return all.filter { $0.course?.isOpen == true }
     }
 
     func restock(_ med: Medication, pills: Int) {
@@ -117,10 +255,13 @@ final class DoseService {
 
     /// Đọc lỗi thì không đụng tới báo thức: kế hoạch từ dữ liệu thiếu sẽ huỷ nhầm báo thức thật.
     func refreshReminders() async {
+        // Không dừng sớm khi có đợt vừa đóng: intent chờ hàm này trước khi app bị treo. Lần chạy do `didChange` hẹn
+        // không còn đợt nào để đóng (đợt đã đóng không mở lại), nên không lặp.
+        closeFinishedCourses()
         let meds: [Medication], snap: Snapshot
         do {
             meds = try context.fetch(FetchDescriptor<Medication>())
-            snap = try loadSnapshot(meds: meds)
+            snap = try loadSnapshot()
         } catch { return Self.report("refresh fetch failed", error) }
         let names = Dictionary(meds.map { ($0.id, $0.shownName) }, uniquingKeysWith: { a, _ in a })
         await AlarmScheduler.refresh(snap)
@@ -141,7 +282,7 @@ final class DoseService {
         do { try context.fetch(descriptor).forEach(context.delete) } catch { Self.report("delete failed", error) }
     }
 
-    static func report(_ what: String, _ error: Error) {
+    static func report(_ what: String, _ error: Any) {
         #if DEBUG
         print("DoseService \(what): \(error)")
         #endif

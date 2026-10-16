@@ -36,13 +36,13 @@ struct TodayView: View {
 
     private func content(now: Date) -> some View {
         _ = (records.count, snoozes.count, settingsBlob)
-        let snap = DoseService(context: modelContext).snapshot(meds: meds)
+        let snap = DoseService(context: modelContext).snapshot()
         let today = DayStamp(now, calendar: snap.calendar)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(dateText(now, calendar: snap.calendar)).font(.title2).foregroundStyle(Color.ink2)
                 if alarmAuth != .authorized { alarmPermissionCard }
-                if meds.isEmpty {
+                if snap.meds.isEmpty {
                     emptyState
                 } else {
                     featuredCard(snap, today: today, now: now)
