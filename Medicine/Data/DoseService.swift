@@ -63,9 +63,18 @@ final class DoseService {
         didChange()
     }
 
-    /// Task 8 sẽ thêm đặt lại báo thức và thông báo sắp hết thuốc ở đây.
+    /// Lưu rồi đặt lại báo thức và thông báo sắp hết ở nền, không chặn giao diện.
     func didChange() {
         do { try context.save() } catch { Self.report("save failed", error) }
+        Task { await refreshReminders() }
+    }
+
+    func refreshReminders() async {
+        let meds = (try? context.fetch(FetchDescriptor<Medication>())) ?? []
+        let snap = snapshot(meds: meds)
+        let names = Dictionary(meds.map { ($0.id, $0.shownName) }, uniquingKeysWith: { a, _ in a })
+        await AlarmScheduler.refresh(snap)
+        await LowStockNotifier.refresh(snapshot: snap, thresholdDays: AppSettings.load().lowStockDays, names: names)
     }
 
     private func deleteSnoozes(_ key: DoseKey) {
@@ -84,7 +93,7 @@ final class DoseService {
         assertionFailure("DoseService \(what): \(error)")
     }
 
-    private static func key(dayID: String, slotRaw: String) -> DoseKey? {
+    static func key(dayID: String, slotRaw: String) -> DoseKey? {
         guard let day = DayStamp(id: dayID), let slot = Slot(rawValue: slotRaw) else { return nil }
         return DoseKey(day: day, slot: slot)
     }

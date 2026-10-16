@@ -1,3 +1,4 @@
+import AlarmKit
 import MedicineCore
 import SwiftData
 import SwiftUI
@@ -9,7 +10,9 @@ struct TodayView: View {
     @Query private var meds: [Medication]
     @Query private var records: [IntakeRecord]
     @Query private var snoozes: [DoseSnooze]
+    @Environment(\.openURL) private var openURL
     @State private var undoKey: DoseKey?
+    @State private var alarmAuth = AlarmManager.shared.authorizationState
 
     var body: some View {
         NavigationStack {
@@ -25,6 +28,7 @@ struct TodayView: View {
                 Text("Xoá ghi nhận cữ \(key.slot.title.lowercased()) và trả lại số viên.")
             }
         }
+        .task { for await state in AlarmManager.shared.authorizationUpdates { alarmAuth = state } }
     }
 
     private func content(now: Date) -> some View {
@@ -34,6 +38,7 @@ struct TodayView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(dateText(now, calendar: snap.calendar)).font(.title2).foregroundStyle(Color.ink2)
+                if alarmAuth != .authorized { alarmPermissionCard }
                 if meds.isEmpty {
                     emptyState
                 } else {
@@ -54,6 +59,18 @@ struct TodayView: View {
             BigButton(title: "Thêm đơn thuốc", icon: "plus") {} // Task 11 nối luồng tạo đơn.
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// Hiện cả khi chưa trả lời hộp xin quyền lẫn khi đã từ chối.
+    private var alarmPermissionCard: some View {
+        Card {
+            Label("Chưa bật chuông báo thức", systemImage: "bell.slash.fill")
+                .font(.title2.weight(.bold)).foregroundStyle(Color.waitAmber)
+            Text("Không có chuông, app không nhắc được mẹ uống thuốc.").font(.title3).foregroundStyle(Color.ink2)
+            BigButton(title: "Mở Cài đặt") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+        }
     }
 
     @ViewBuilder

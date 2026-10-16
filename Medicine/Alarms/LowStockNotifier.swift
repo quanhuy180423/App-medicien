@@ -1,0 +1,27 @@
+import Foundation
+import MedicineCore
+import UserNotifications
+
+enum LowStockNotifier {
+    private static let prefix = "lowstock-"
+
+    /// Thay mọi thông báo "lowstock-<medID>" bằng lịch mới theo `lowStockNotifyDate`.
+    static func refresh(snapshot: Snapshot, thresholdDays: Int, names: [UUID: String]) async {
+        let center = UNUserNotificationCenter.current()
+        let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
+        center.removePendingNotificationRequests(withIdentifiers: old)
+        guard await center.notificationSettings().authorizationStatus == .authorized else { return }
+
+        for med in snapshot.meds {
+            guard let date = snapshot.lowStockNotifyDate(med, now: .now, thresholdDays: thresholdDays) else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = "Sắp hết thuốc"
+            content.body = "\(names[med.id] ?? "Thuốc") còn đủ \(thresholdDays) ngày. Nhớ mua thêm."
+            content.sound = .default
+            let when = snapshot.calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            let request = UNNotificationRequest(identifier: prefix + med.id.uuidString, content: content,
+                                                trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
+            do { try await center.add(request) } catch { DoseService.report("low-stock notification failed", error) }
+        }
+    }
+}
