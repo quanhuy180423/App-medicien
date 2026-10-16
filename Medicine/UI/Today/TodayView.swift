@@ -43,6 +43,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(dateText(now, calendar: snap.calendar)).font(.title2).foregroundStyle(Color.ink2)
                 if alarmAuth != .authorized { alarmPermissionCard }
+                ForEach(unratedCourses) { ratingCard($0) }
                 if snap.meds.isEmpty {
                     emptyState
                 } else {
@@ -74,6 +75,20 @@ struct TodayView: View {
             BigButton(title: "Mở Cài đặt") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
+        }
+    }
+
+    /// Đợt đã đóng chưa chấm và chưa bị "Bỏ qua", mới kết thúc ở trên.
+    private var unratedCourses: [Course] {
+        courses.filter { !$0.isOpen && $0.rating == nil && !$0.ratingDismissed }
+            .sorted { $0.endDate! > $1.endDate! }
+    }
+
+    private func ratingCard(_ course: Course) -> some View {
+        Card {
+            Text("Nhóm \(course.group?.name ?? "") đã xong, mẹ chấm điểm nhé").font(.title2.weight(.bold))
+            BigButton(title: "Chấm điểm") { router.ratingCourse = course }
+            LinkButton(title: "Bỏ qua") { DoseService(context: modelContext).dismissRating(course) }
         }
     }
 

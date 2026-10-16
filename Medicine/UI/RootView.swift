@@ -52,9 +52,12 @@ struct RootView: View {
             let snap = DoseService(context: modelContext).snapshot()
             if let key, Date.now >= key.cutoff(times: snap.times, calendar: snap.calendar) { router.presentedDose = nil }
         }
+        .sheet(item: $router.ratingCourse) { RatingSheet(course: $0) }
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             let service = DoseService(context: modelContext)
+            // Đóng nhóm đã hết cữ trước, để cữ đang reo và refresh thấy trạng thái mới.
+            service.closeFinishedCourses()
             // Tìm cữ đang reo trước khi refresh để không mất dấu báo thức đang reo.
             if let key = AlarmScheduler.alertingDose(snapshot: service.snapshot()) { router.presentedDose = key }
             Task { await service.refreshReminders() }

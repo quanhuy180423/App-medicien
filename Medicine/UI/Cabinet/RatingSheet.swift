@@ -1,0 +1,62 @@
+import SwiftData
+import SwiftUI
+
+/// Chấm điểm 1–10 kèm ghi chú cho một đợt đã kết thúc. Dùng từ Chi tiết nhóm, thẻ Hôm nay và Lịch sử.
+struct RatingSheet: View {
+    let course: Course
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @State private var score: Int?
+    @State private var note: String
+
+    init(course: Course) {
+        self.course = course
+        _score = State(initialValue: course.rating)
+        _note = State(initialValue: course.note ?? "")
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Nhóm \(course.group?.name ?? "") có hiệu quả không?").font(.title.weight(.bold))
+                    Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                        ForEach([1...5, 6...10], id: \.lowerBound) { row in
+                            GridRow { ForEach(row, id: \.self) { scoreButton($0) } }
+                        }
+                    }
+                    Text("Ghi chú (không bắt buộc)").font(.title3.weight(.semibold)).foregroundStyle(Color.ink2)
+                    TextField("Ghi chú (không bắt buộc)", text: $note, axis: .vertical)
+                        .lineLimit(3...6)
+                        .font(.title3)
+                        .padding(14)
+                        .background(Color.field, in: RoundedRectangle(cornerRadius: 16))
+                    BigButton(title: "Lưu") {
+                        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+                        DoseService(context: modelContext).rate(course, rating: score, note: trimmed.isEmpty ? nil : trimmed)
+                        dismiss()
+                    }
+                    .disabled(score == nil)
+                    LinkButton(title: "Để sau") { dismiss() }
+                }
+                .padding(16)
+            }
+            .background(Color.bg)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func scoreButton(_ n: Int) -> some View {
+        let selected = score == n
+        return Button { score = n } label: {
+            Text("\(n)")
+                .font(.title2.weight(.bold))
+                .foregroundStyle(selected ? Color.white : Color.accent)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(selected ? Color.accent : Color.field, in: RoundedRectangle(cornerRadius: 16))
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("\(n) điểm")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}

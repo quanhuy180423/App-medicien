@@ -26,6 +26,8 @@ struct GroupDetailView: View {
     @State private var changingStart = false
     @State private var newStart = Date.now
     @State private var startRefused = false
+    @State private var ending: CourseEnd?
+    @Environment(AppRouter.self) private var router
 
     init(group: Prescription, startAdding: Bool = false) {
         self.group = group
@@ -48,10 +50,11 @@ struct GroupDetailView: View {
                 layout {
                     Text(group.name).font(.largeTitle.weight(.bold))
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                    Button("Sửa tên") { newName = group.name; renaming = true }
-                        .font(.title3.weight(.semibold)).foregroundStyle(Color.accent)
-                        .frame(minHeight: 56)
-                        .contentShape(Rectangle())
+                    Button { newName = group.name; renaming = true } label: {
+                        Text("Sửa tên").font(.title3.weight(.semibold)).foregroundStyle(Color.accent)
+                            .frame(minHeight: 56)
+                            .contentShape(Rectangle())
+                    }
                 }
                 Text("Tạo ngày \(dmy(group.createdAt)) · Bắt đầu \(dmy(course?.startDate ?? group.startDate))")
                     .font(.title3).foregroundStyle(Color.ink2)
@@ -65,7 +68,10 @@ struct GroupDetailView: View {
                     MedCard(med: med, snap: snap, now: now, low: lowIDs.contains(med.id)) { restocking = med }
                 }
                 if group.isActive { BigButton(title: "+ Thêm thuốc") { adding = true } }
-                // Task 4: nút "Hết bệnh" (chính) và "Ngưng thuốc" (phụ) đặt ở đây.
+                if group.isActive {
+                    BigButton(title: "Hết bệnh") { ending = .cured }
+                    LinkButton(title: "Ngưng thuốc") { ending = .stopped }
+                }
             }
             .padding(16)
         }
@@ -79,6 +85,12 @@ struct GroupDetailView: View {
                     HStack(spacing: 4) { Image(systemName: "chevron.left"); Text("Tủ thuốc") }.font(.title3.weight(.semibold))
                 }
             }
+        }
+        .confirmationDialog(confirmText(ending ?? .cured), isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }), titleVisibility: .visible) {
+            Button(ending == .stopped ? "Ngưng thuốc" : "Cất vào Lịch sử") {
+                if let ending, let course = group.currentCourse { end(course, ending) }
+            }
+            Button("Huỷ", role: .cancel) {}
         }
         .sheet(item: $restocking) { RestockView(med: $0) }
         .fullScreenCover(isPresented: $adding) {
@@ -121,6 +133,16 @@ struct GroupDetailView: View {
             }
         }
         .presentationDetents([.medium])
+    }
+
+    private func confirmText(_ reason: CourseEnd) -> String {
+        reason == .cured ? "Mẹ đã khỏi bệnh, cất nhóm \(group.name) vào Lịch sử?" : "Ngưng uống nhóm \(group.name) và cất vào Lịch sử?"
+    }
+
+    /// Đóng đợt rồi mở Chấm điểm ở gốc (Chi tiết nhóm tự quay về khi nhóm không còn đang dùng).
+    private func end(_ course: Course, _ reason: CourseEnd) {
+        DoseService(context: modelContext).endCourse(course, reason: reason)
+        router.ratingCourse = course
     }
 
     /// "17/10/2026"
