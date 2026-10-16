@@ -11,7 +11,7 @@ import SwiftUI
 struct MedicineApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            SpikeRootView()
         }
     }
 }
