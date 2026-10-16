@@ -19,6 +19,7 @@ private func medA(total: Int = 30) -> MedPlan { med(start: 16, doses: [.sang: 1,
     #expect(DoseKey.firstStarting(atOrAfter: oct(16, 12, 0), times: t, calendar: vnCal) == key(16, .trua))
     #expect(DoseKey.lastStarting(atOrBefore: oct(16, 15, 0), times: t, calendar: vnCal) == key(16, .trua))
     #expect(DoseKey.lastStarting(atOrBefore: oct(16, 7, 0), times: t, calendar: vnCal) == key(15, .toi))
+    #expect(DoseKey.lastStarting(atOrBefore: oct(16, 12, 0), times: t, calendar: vnCal) == key(16, .trua))
 }
 
 @Test func startKeySkipsEarlierSlots() {
@@ -29,6 +30,15 @@ private func medA(total: Int = 30) -> MedPlan { med(start: 16, doses: [.sang: 1,
     #expect(s.keys(on: key(16, .sang).day, now: oct(16, 19, 0)) == [key(16, .toi)])
 }
 
+@Test func startKeyBoundsCoverageBeforeCutoff() {
+    // Sáng/Trưa còn chưa hết hạn lúc 15:00 nên chỉ mốc đầu mới loại được chúng.
+    var a = medA(total: 1)
+    a.startKey = key(16, .toi)
+    let s = snap([a])
+    #expect(s.lastCoveredKey(a, now: oct(16, 15, 0)) == key(16, .toi))
+    #expect(s.status(of: key(16, .sang), now: oct(16, 15, 0)) == nil)
+}
+
 @Test func endKeyBoundsSchedule() {
     var a = medA()
     a.endKey = key(16, .sang)
@@ -36,6 +46,9 @@ private func medA(total: Int = 30) -> MedPlan { med(start: 16, doses: [.sang: 1,
     let now = oct(16, 9, 0)
     #expect(!s.isScheduled(a, at: key(16, .toi), now: now))
     #expect(s.lastCoveredKey(a, now: now) == key(16, .sang))
+    // Cữ Tối đã hết hạn (sau 0:00): chỉ mốc cuối mới loại được nó; cữ Sáng vẫn thuộc lịch.
+    #expect(!s.isScheduled(a, at: key(16, .toi), now: oct(17, 1, 0)))
+    #expect(s.isScheduled(a, at: key(16, .sang), now: oct(17, 1, 0)))
     let occ = s.alarmOccurrences(now: now)
     #expect(!occ.contains { $0.key == key(16, .toi) || $0.key.day == key(17, .sang).day })
 }
