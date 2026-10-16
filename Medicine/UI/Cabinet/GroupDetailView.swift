@@ -13,6 +13,7 @@ struct GroupDetailView: View {
     let group: Prescription
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     // Các @Query / @AppStorage này làm view dựng lại khi thuốc, đợt, ghi nhận hoặc Cài đặt đổi.
     @Query private var meds: [Medication]
     @Query private var courses: [Course]
@@ -42,17 +43,20 @@ struct GroupDetailView: View {
         let hasIntakes = records.contains { ids.contains($0.medID) }
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline) {
+                // Chữ cỡ trợ năng: nút "Sửa tên" xuống dưới tên thay vì bị ép cạnh chữ lớn.
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                layout {
                     Text(group.name).font(.largeTitle.weight(.bold))
-                    Spacer(minLength: 8)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                     Button("Sửa tên") { newName = group.name; renaming = true }
                         .font(.title3.weight(.semibold)).foregroundStyle(Color.accent)
+                        .frame(minHeight: 56)
+                        .contentShape(Rectangle())
                 }
                 Text("Tạo ngày \(dmy(group.createdAt)) · Bắt đầu \(dmy(course?.startDate ?? group.startDate))")
                     .font(.title3).foregroundStyle(Color.ink2)
-                if let course, !hasIntakes {
-                    Button("Đổi ngày bắt đầu") { newStart = max(course.startDate, .now); changingStart = true }
-                        .font(.title3.weight(.semibold)).foregroundStyle(Color.accent)
+                if let course, group.isActive, !hasIntakes {
+                    LinkButton(title: "Đổi ngày bắt đầu") { newStart = max(course.startDate, .now); changingStart = true }
                 }
                 if courseMeds.isEmpty {
                     Text("Nhóm này chưa có thuốc").font(.title2).foregroundStyle(Color.ink2).padding(.vertical, 12)
@@ -60,12 +64,14 @@ struct GroupDetailView: View {
                 ForEach(courseMeds) { med in
                     MedCard(med: med, snap: snap, now: now, low: lowIDs.contains(med.id)) { restocking = med }
                 }
-                BigButton(title: "+ Thêm thuốc") { adding = true }
+                if group.isActive { BigButton(title: "+ Thêm thuốc") { adding = true } }
                 // Task 4: nút "Hết bệnh" (chính) và "Ngưng thuốc" (phụ) đặt ở đây.
             }
             .padding(16)
         }
         .background(Color.bg)
+        // Đợt đã đóng (tự đóng khi hết thuốc, hay Task 4 kết thúc): không còn thêm thuốc được, về danh sách.
+        .onChange(of: group.isActive, initial: true) { _, active in if !active { dismiss() } }
         .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {

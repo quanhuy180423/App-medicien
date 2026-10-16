@@ -22,8 +22,9 @@ struct NewGroupView: View {
                         .padding(16)
                         .frame(minHeight: 64)
                         .background(Color.field, in: RoundedRectangle(cornerRadius: 18))
+                    Text("Bắt đầu từ").font(.title2.weight(.semibold))
                     DatePicker("Bắt đầu từ", selection: $start, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
-                        .font(.title2.weight(.semibold))
+                        .labelsHidden()
                     BigButton(title: "Tạo nhóm", action: create).disabled(trimmed.isEmpty || created)
                 }
                 .padding(16)

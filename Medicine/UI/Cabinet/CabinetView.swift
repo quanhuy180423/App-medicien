@@ -62,8 +62,8 @@ struct CabinetView: View {
             Text("\(course.meds.count) loại thuốc · bắt đầu \(dayText(DayStamp(course.startDate, calendar: snap.calendar)))")
                 .font(.title3).foregroundStyle(Color.ink2)
             HStack(spacing: 8) {
-                ForEach(course.meds.prefix(5)) { MedPhoto(data: $0.photo, label: $0.shownName, compact: true).frame(width: 56, height: 56) }
-                if course.meds.count > 5 { Text("+\(course.meds.count - 5)").font(.title3.weight(.bold)).foregroundStyle(Color.ink2) }
+                ForEach(course.meds.prefix(4)) { MedPhoto(data: $0.photo, label: $0.shownName, compact: true).frame(width: 56, height: 56) }
+                if course.meds.count > 4 { Text("+\(course.meds.count - 4)").font(.title3.weight(.bold)).foregroundStyle(Color.ink2) }
             }
             if let covered {
                 Text("Đủ đến ngày \(dayText(covered))").font(.title3.weight(.semibold))
