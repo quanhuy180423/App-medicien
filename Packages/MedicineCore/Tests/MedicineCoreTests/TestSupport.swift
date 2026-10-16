@@ -15,3 +15,9 @@ func oct(_ day: Int, _ h: Int, _ m: Int) -> Date {
 func key(_ day: Int, _ slot: Slot) -> DoseKey {
     DoseKey(day: DayStamp(oct(day, 12, 0), calendar: vnCal), slot: slot)
 }
+
+/// Thuốc thử: `start` là ngày trong tháng 10/2026.
+func med(start: Int, slots: Set<Slot>, ppd: Int = 1, total: Int, spacing: Spacing = .standard) -> MedPlan {
+    MedPlan(id: UUID(), startDay: DayStamp(oct(start, 12, 0), calendar: vnCal), slots: slots,
+            pillsPerDose: ppd, totalPills: total, spacing: spacing)
+}
