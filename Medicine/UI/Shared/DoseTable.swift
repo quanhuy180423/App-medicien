@@ -20,6 +20,7 @@ struct DoseTable: View {
                 DoseRow(key: key, status: snap.status(of: key, now: now),
                         retrying: snap.ringNumber(of: key, now: now) >= 2,
                         late: showLate && intakes.contains(where: snap.isLate),
+                        open: now < key.cutoff(times: snap.times, calendar: snap.calendar),
                         taken: meds.filter { takenIDs.contains($0.id) }.map { (id: $0.id, name: $0.shownName) })
             }
         }
@@ -32,6 +33,8 @@ private struct DoseRow: View {
     let status: DoseStatus?
     let retrying: Bool
     let late: Bool
+    /// Cữ còn mở (chưa tới cutoff): chỉ khi đó mới được "Uống nốt", cữ đã đóng chỉ huỷ ghi nhận.
+    let open: Bool
     /// Thuốc đã ghi nhận ở cữ: ID → tên.
     let taken: [(id: UUID, name: String)]
 
@@ -70,7 +73,7 @@ private struct DoseRow: View {
     private var message: String {
         switch status {
         case .skipped: "Huỷ ghi nhận bỏ qua cữ \(slot)."
-        case .partial: "Uống nốt các thuốc còn lại, hoặc huỷ ghi nhận một thuốc đã bấm nhầm."
+        case .partial: open ? "Uống nốt các thuốc còn lại, hoặc huỷ ghi nhận một thuốc đã bấm nhầm." : "Huỷ ghi nhận một thuốc đã bấm nhầm."
         default: "Xoá ghi nhận cữ \(slot) và trả lại số viên."
         }
     }
@@ -82,7 +85,7 @@ private struct DoseRow: View {
         case .skipped:
             Button("Bấm nhầm, chưa bỏ qua", role: .destructive) { service.unskip(key) }
         case .partial:
-            Button("Uống nốt") { router.presentedDose = key }
+            if open { Button("Uống nốt") { router.presentedDose = key } }
             ForEach(taken, id: \.id) { med in
                 Button("Bấm nhầm: \(med.name) chưa uống", role: .destructive) { service.undo(key, medIDs: [med.id]) }
             }

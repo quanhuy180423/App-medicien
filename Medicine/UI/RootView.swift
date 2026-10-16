@@ -46,6 +46,11 @@ struct RootView: View {
                                               set: { if !$0 { router.presentedDose = nil } })) {
             if let key = router.presentedDose { DoseAlarmView(key: key).id(key).environment(router) }
         }
+        // Chặn mở màn uống cho cữ đã đóng (quá cutoff): ghi nhận lúc này là liều cũ mà kiểm tra giãn cách không thấy.
+        .onChange(of: router.presentedDose) { _, key in
+            let snap = DoseService(context: modelContext).snapshot()
+            if let key, Date.now >= key.cutoff(times: snap.times, calendar: snap.calendar) { router.presentedDose = nil }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             let service = DoseService(context: modelContext)
