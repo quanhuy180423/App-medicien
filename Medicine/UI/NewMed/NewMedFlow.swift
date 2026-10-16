@@ -8,6 +8,7 @@ struct NewMedFlow: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft = NewMedDraft()
     @State private var onStep2 = false
+    @State private var saved = false
 
     var body: some View {
         NavigationStack {
@@ -33,7 +34,7 @@ struct NewMedFlow: View {
                 Text("Uống vào cữ nào?").font(.title2.weight(.bold))
                 Card { SlotDosePicker(doses: $draft.doses) }
                 Text(summary).font(.title3.weight(.semibold)).foregroundStyle(perDay == 0 ? Color.danger : Color.ink)
-                BigButton(title: "Lưu thuốc", action: save).disabled(perDay == 0)
+                BigButton(title: "Lưu thuốc", action: save).disabled(perDay == 0 || saved)
             }
             .padding(16)
         }
@@ -53,6 +54,8 @@ struct NewMedFlow: View {
     private var shownName: String { trimmedName.isEmpty ? "Thuốc mới" : trimmedName }
 
     private func save() {
+        guard !saved else { return }
+        saved = true
         let service = DoseService(context: modelContext)
         let med = Medication(name: trimmedName.isEmpty ? nil : trimmedName, photo: draft.photos.first,
                              slotDoses: draft.doses, totalPills: draft.count, startDate: .now, spacingMinHours: 4)

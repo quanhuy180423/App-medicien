@@ -35,6 +35,8 @@ struct PillCountView: View {
     @Binding var draft: NewMedDraft
     let closeTitle: String
     let onClose: () -> Void
+    /// true sau khi đã bấm nút chính: khoá nút để bấm đúp không ghi hai lần.
+    var busy = false
     let onDone: () -> Void
 
     @State private var pickedItem: PhotosPickerItem?
@@ -126,16 +128,15 @@ struct PillCountView: View {
                 }
                 Toggle("Thuốc gói 7 viên", isOn: $draft.packOf7)
                     .font(.title3.weight(.semibold)).tint(Color.accent).frame(minHeight: 56)
-                    .onChange(of: draft.packOf7) { _, on in if on { draft.count = (draft.count + 6) / 7 * 7 } }
             }
             if !draft.photos.isEmpty { addMoreButton }
-            BigButton(title: mode == .new ? "Tiếp tục" : "Cộng vào", action: onDone).disabled(draft.count < 1)
+            BigButton(title: mode == .new ? "Tiếp tục" : "Cộng vào", action: onDone).disabled(draft.count < 1 || busy)
             LinkButton(title: "Chụp lại") { draft.photos = []; draft.manual = false }
         }
     }
 
     private var countText: String {
-        draft.packOf7 ? "\(draft.count) viên (\(draft.count / 7) gói)" : "\(draft.count) viên"
+        draft.packOf7 && draft.count % 7 == 0 ? "\(draft.count) viên (\(draft.count / 7) gói)" : "\(draft.count) viên"
     }
 
     /// Có camera thì chụp tiếp, không thì chọn thêm từ thư viện. Ảnh thêm chưa cộng vào số viên (Task 14).
@@ -209,10 +210,13 @@ struct RestockView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var draft = NewMedDraft()
+    @State private var done = false
 
     var body: some View {
         NavigationStack {
-            PillCountView(mode: .restock, draft: $draft, closeTitle: "Huỷ", onClose: { dismiss() }) {
+            PillCountView(mode: .restock, draft: $draft, closeTitle: "Huỷ", onClose: { dismiss() }, busy: done) {
+                guard !done else { return }
+                done = true
                 DoseService(context: modelContext).restock(med, pills: draft.count)
                 dismiss()
             }
