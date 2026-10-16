@@ -88,7 +88,7 @@ struct DoseAlarmView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(med.shownName).font(.title.weight(.bold))
-                        Text("\(plan.pillsPerDose) viên").font(.title2).foregroundStyle(Color.ink2)
+                        Text("\(plan.pills(at: key.slot)) viên").font(.title2).foregroundStyle(Color.ink2)
                         if let last = warnings[plan.id] {
                             Label("Mới uống lúc \(hmm(last))", systemImage: "exclamationmark.triangle.fill")
                                 .font(.title3.weight(.bold)).foregroundStyle(Color.waitAmber)
@@ -119,7 +119,7 @@ struct DoseAlarmView: View {
         guard !items.isEmpty else { return }
         service.confirm(key, medIDs: items.map(\.plan.id), at: now)
         done = .init(key: key, at: now, medIDs: items.map(\.plan.id),
-                     items: items.map { "\($0.med.shownName) \($0.plan.pillsPerDose) viên" })
+                     items: items.map { "\($0.med.shownName) \($0.plan.pills(at: key.slot)) viên" })
     }
 
     private func undo() {

@@ -12,8 +12,10 @@ final class DoseService {
 
     // ponytail: giao diện coi lỗi đọc là kho rỗng, không báo; đường đặt báo thức dùng `loadSnapshot` để dừng hẳn khi lỗi.
     func snapshot(meds: [Medication]? = nil) -> Snapshot {
-        (try? loadSnapshot(meds: meds))
-            ?? Snapshot(meds: [], intakes: [], snoozes: [:], times: AppSettings.load().times, calendar: .current)
+        (try? loadSnapshot(meds: meds)) ?? {
+            let settings = AppSettings.load()
+            return Snapshot(meds: [], intakes: [], snoozes: [:], times: settings.times, calendar: .current, reminder: settings.reminder)
+        }()
     }
 
     func loadSnapshot(meds: [Medication]? = nil) throws -> Snapshot {
@@ -28,8 +30,10 @@ final class DoseService {
         for s in try context.fetch(FetchDescriptor<DoseSnooze>()) {
             if let key = Self.key(dayID: s.dayID, slotRaw: s.slotRaw) { snoozes[key] = s.until }
         }
-        return Snapshot(meds: meds.map { $0.plan(calendar: calendar) }, intakes: intakes, snoozes: snoozes,
-                        times: AppSettings.load().times, calendar: calendar)
+        let skips = try Set(context.fetch(FetchDescriptor<SkipRecord>()).compactMap { Self.key(dayID: $0.dayID, slotRaw: $0.slotRaw) })
+        let settings = AppSettings.load()
+        return Snapshot(meds: meds.map { $0.plan(calendar: calendar) }, intakes: intakes, snoozes: snoozes, skips: skips,
+                        times: settings.times, calendar: calendar, reminder: settings.reminder)
     }
 
     func confirm(_ key: DoseKey, medIDs: [UUID], at: Date = .now) {
@@ -39,7 +43,7 @@ final class DoseService {
         let meds = (try? context.fetch(FetchDescriptor<Medication>())) ?? []
         for id in toRecord {
             guard let med = meds.first(where: { $0.id == id }) else { continue }
-            context.insert(IntakeRecord(medID: id, key: key, takenAt: at, pills: med.plan().pillsPerDose))
+            context.insert(IntakeRecord(medID: id, key: key, takenAt: at, pills: med.plan().pills(at: key.slot)))
         }
         deleteSnoozes(key)
         didChange()
@@ -59,13 +63,41 @@ final class DoseService {
 
     /// Chỉ hoãn cữ còn chờ; `stop(id:)` có thể chạy SnoozeIntent cho cữ vừa uống xong.
     func snooze(_ key: DoseKey, from: Date = .now) {
-        switch snapshot().status(of: key, now: from) {
+        let snap = snapshot()
+        switch snap.status(of: key, now: from) {
         case .due, .snoozed: break
         default: return
         }
         deleteSnoozes(key)
-        context.insert(DoseSnooze(key: key, until: from.addingTimeInterval(snoozeInterval)))
+        context.insert(DoseSnooze(key: key, until: from.addingTimeInterval(snap.reminder.interval)))
         didChange()
+    }
+
+    /// Chỉ bỏ qua cữ còn chờ; xoá hoãn của cữ để chuỗi nhắc không chạy tiếp.
+    func skip(_ key: DoseKey, at: Date = .now) {
+        switch snapshot().status(of: key, now: at) {
+        case .due, .snoozed: break
+        default: return
+        }
+        deleteSnoozes(key)
+        deleteSkips(key)
+        context.insert(SkipRecord(key: key, at: at))
+        didChange()
+    }
+
+    func unskip(_ key: DoseKey) {
+        deleteSkips(key)
+        didChange()
+    }
+
+    /// Đơn duy nhất (ẩn khỏi giao diện) chứa mọi thuốc; chưa có thì tạo "Tủ thuốc". Người gọi lưu qua `didChange`.
+    func defaultPrescription() -> Prescription {
+        var descriptor = FetchDescriptor<Prescription>(sortBy: [SortDescriptor(\.createdAt)])
+        descriptor.fetchLimit = 1
+        if let existing = (try? context.fetch(descriptor))?.first { return existing }
+        let rx = Prescription(name: "Tủ thuốc", startDate: .now)
+        context.insert(rx)
+        return rx
     }
 
     func restock(_ med: Medication, pills: Int) {
@@ -94,6 +126,11 @@ final class DoseService {
     private func deleteSnoozes(_ key: DoseKey) {
         let (day, slot) = (key.day.id, key.slot.rawValue)
         fetchAndDelete(FetchDescriptor<DoseSnooze>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot }))
+    }
+
+    private func deleteSkips(_ key: DoseKey) {
+        let (day, slot) = (key.day.id, key.slot.rawValue)
+        fetchAndDelete(FetchDescriptor<SkipRecord>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot }))
     }
 
     private func fetchAndDelete<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) {

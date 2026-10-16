@@ -84,3 +84,9 @@ private func take(_ m: MedPlan, _ k: DoseKey, at: Date) -> Intake {
         .adherence(days: 3, now: oct(16, 9, 0))
     #expect(r2.taken == 1 && r2.total == 2)
 }
+
+@Test func skippedKeyDoesNotReservePills() {
+    let m = med(start: 16, doses: [.sang: 1, .toi: 1], total: 2)
+    #expect(snap([m]).lastCoveredKey(m, now: oct(16, 7, 0)) == key(16, .toi))
+    #expect(snap([m], skips: [key(16, .sang)]).lastCoveredKey(m, now: oct(16, 7, 0)) == key(17, .sang))
+}

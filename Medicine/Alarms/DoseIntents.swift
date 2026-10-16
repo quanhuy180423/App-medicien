@@ -34,7 +34,7 @@ struct MarkTakenIntent: nonisolated LiveActivityIntent {
     }
 }
 
-/// Nút Dừng của hệ thống: coi là Hoãn 10 phút.
+/// Nút Dừng của hệ thống: coi là Hoãn theo `reminder.interval`.
 struct SnoozeIntent: nonisolated LiveActivityIntent {
     static let title: LocalizedStringResource = "Hoãn"
     static let openAppWhenRun = false

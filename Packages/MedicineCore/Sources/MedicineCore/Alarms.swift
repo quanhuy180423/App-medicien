@@ -1,9 +1,6 @@
 import CryptoKit
 import Foundation
 
-@available(*, deprecated, message: "Dùng Snapshot.reminder.interval")
-public let snoozeInterval: TimeInterval = ReminderRule.standard.interval
-
 public struct AlarmOccurrence: Hashable, Sendable {
     public enum Kind: Hashable, Sendable { case main, followUp(Int), snooze }
 

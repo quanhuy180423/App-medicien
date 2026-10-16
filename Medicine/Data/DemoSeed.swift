@@ -11,6 +11,7 @@ enum DemoSeed {
             try context.delete(model: Medication.self)
             try context.delete(model: IntakeRecord.self)
             try context.delete(model: DoseSnooze.self)
+            try context.delete(model: SkipRecord.self)
         } catch { DoseService.report("seed wipe failed", error) }
 
         let cal = Calendar.current
@@ -18,25 +19,31 @@ enum DemoSeed {
         let today = DayStamp(now, calendar: cal)
         func daysAgo(_ n: Int) -> Date { today.adding(days: -n, calendar: cal).date(at: TimeOfDay(hour: 0, minute: 0), calendar: cal) }
 
-        // totalPills = số viên còn lại + số viên đã uống trong lần ghi 8:05 hôm nay.
-        let bao = Prescription(name: "Đơn bao tử", startDate: daysAgo(15))
-        let xoang = Prescription(name: "Đơn xoang", startDate: daysAgo(7))
-        let meds: [(Prescription, Medication)] = [
-            (bao, Medication(name: "Omeprazol 20mg", slots: [.sang, .toi], totalPills: 27, startDate: bao.startDate)),
-            (bao, Medication(name: "Metformin 500mg", slots: [.sang, .trua, .toi], totalPills: 42, startDate: bao.startDate)),
-            (bao, Medication(name: "Canxi D3", slots: [.trua], totalPills: 2, startDate: bao.startDate)),
-            (xoang, Medication(name: "Thuốc xoang", pillsPerDose: 2, slots: [.sang, .toi], totalPills: 30, startDate: xoang.startDate)),
+        // totalPills = số viên còn lại + số viên đã uống (8:05 hôm nay, 12:20 hôm qua).
+        let rx = DoseService(context: context).defaultPrescription()
+        rx.startDate = daysAgo(15)
+        let meds = [
+            Medication(name: "Omeprazol 20mg", slotDoses: [.sang: 1, .toi: 1], totalPills: 27, startDate: daysAgo(15)),
+            Medication(name: "Metformin 500mg", slotDoses: [.sang: 1, .trua: 1, .toi: 1], totalPills: 43, startDate: daysAgo(15)),
+            Medication(name: "Canxi D3", slotDoses: [.trua: 1], totalPills: 3, startDate: daysAgo(15)),
+            Medication(name: "Thuốc xoang", slotDoses: [.sang: 2, .toi: 2], totalPills: 30, startDate: daysAgo(7)),
         ]
-        context.insert(bao)
-        context.insert(xoang)
-        let takenAt = today.date(at: TimeOfDay(hour: 8, minute: 5), calendar: cal)
-        for (rx, med) in meds {
+        func record(_ med: Medication, _ day: DayStamp, _ slot: Slot, hour: Int, minute: Int) {
+            context.insert(IntakeRecord(medID: med.id, key: DoseKey(day: day, slot: slot),
+                                        takenAt: day.date(at: TimeOfDay(hour: hour, minute: minute), calendar: cal),
+                                        pills: med.plan(calendar: cal).pills(at: slot)))
+        }
+        let yesterday = today.adding(days: -1, calendar: cal)
+        for med in meds {
             context.insert(med)
             med.prescription = rx
-            if med.plan(calendar: cal).slots.contains(.sang) {
-                context.insert(IntakeRecord(medID: med.id, key: DoseKey(day: today, slot: .sang), takenAt: takenAt, pills: med.pillsPerDose))
-            }
+            let slots = med.plan(calendar: cal).slots
+            if slots.contains(.sang) { record(med, today, .sang, hour: 8, minute: 5) }
+            // Uống trễ: 12:20, sau giờ cữ Trưa 20 phút.
+            if slots.contains(.trua) { record(med, yesterday, .trua, hour: 12, minute: 20) }
         }
+        context.insert(SkipRecord(key: DoseKey(day: today.adding(days: -2, calendar: cal), slot: .toi),
+                                  at: daysAgo(2).addingTimeInterval(19 * 3600)))
         do { try context.save() } catch {
             DoseService.report("seed save failed", error)
         }

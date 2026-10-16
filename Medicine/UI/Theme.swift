@@ -12,6 +12,7 @@ extension Color {
     static let accentPressed = Color(hex: 0x96431F)
     static let okGreen = Color(hex: 0x2E7D4F)
     static let okGreenBg = Color(hex: 0xE3F1E7)
+    static let danger = Color(hex: 0x9E2119)
     static let waitAmber = Color(hex: 0x8A5300)
     static let divider = Color(hex: 0xEDE4D8)
 }
@@ -118,7 +119,7 @@ struct StatusLabel: View {
         case .due: ("bell", "Đến giờ uống", .accent)
         case .snoozed(let until): ("clock", "Nhắc lại lúc \(hmm(until))", .waitAmber)
         case .partial(let taken, let of): ("circle.lefthalf.filled", "Đã uống \(taken) trên \(of) loại", .waitAmber)
-        case .skipped: ("xmark.circle", "Bỏ qua", .ink2) // Task 10: đỏ theo spec v3
+        case .skipped: ("xmark.circle", "Bỏ qua", .danger)
         case .missed: ("xmark.circle", "Bỏ lỡ", .ink2)
         case .notYet: ("circle", featured ? "Chưa đến giờ" : AppSettings.load().times[slot].text, .ink2)
         }

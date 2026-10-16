@@ -39,15 +39,6 @@ public struct MedPlan: Identifiable, Hashable, Sendable {
     public var slots: Set<Slot> { Set(doses.filter { $0.value >= 1 }.keys) }
 
     public func pills(at slot: Slot) -> Int { max(doses[slot] ?? 0, 0) }
-
-    /// Shim cho app tới khi Task 10 chuyển sang `doses`.
-    public init(id: UUID, startDay: DayStamp, slots: Set<Slot>, pillsPerDose: Int, totalPills: Int, spacing: Spacing) {
-        self.init(id: id, startDay: startDay, doses: Dictionary(uniqueKeysWithValues: slots.map { ($0, pillsPerDose) }),
-                  totalPills: totalPills, spacing: spacing)
-    }
-
-    @available(*, deprecated, message: "Dùng pills(at:)")
-    public var pillsPerDose: Int { doses.values.max() ?? 1 }
 }
 
 public struct Intake: Hashable, Sendable {
@@ -101,7 +92,8 @@ public struct Snapshot: Sendable {
             guard day >= med.startDay else { continue }
             for slot in Slot.allCases where med.slots.contains(slot) {
                 let k = DoseKey(day: day, slot: slot)
-                guard k.cutoff(times: times, calendar: calendar) > now, !taken.contains(k) else { continue }
+                // Cữ đã bỏ qua sẽ không bao giờ uống nên không giữ chỗ viên thuốc.
+                guard k.cutoff(times: times, calendar: calendar) > now, !taken.contains(k), !skips.contains(k) else { continue }
                 guard pills >= med.pills(at: slot) else { return last }
                 pills -= med.pills(at: slot)
                 last = k
