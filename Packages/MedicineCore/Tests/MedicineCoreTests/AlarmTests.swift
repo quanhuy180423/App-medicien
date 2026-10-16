@@ -102,3 +102,36 @@ private let a = med(start: 16, slots: [.sang, .toi], total: 30)
     #expect(key(16, .sang).alarmID(.main, fireDate: oct(16, 8, 0)).uuidString.lowercased()
         == "255e246a-c8f9-b915-b98b-56acf0881512")
 }
+
+// MARK: - alarmChanges (Ruling F/J)
+
+private let ringingFire = oct(16, 8, 0)
+private let ringing = ExistingAlarm(id: key(16, .sang).alarmID(.main, fireDate: ringingFire), isAlerting: true, fireDate: ringingFire)
+
+/// Ruling F: đang reo mà cữ còn chờ thì không huỷ, không tắt, dù giờ reo đã ra khỏi kế hoạch.
+@Test func alertingDueAlarmKept() {
+    let stranger = ExistingAlarm(id: UUID(), isAlerting: true, fireDate: ringingFire)
+    let c = snap([a]).alarmChanges(existing: [ringing, stranger], now: oct(16, 8, 1))
+    #expect(c.cancel.isEmpty && c.stop.isEmpty)
+}
+
+/// Ruling J: đang reo mà cữ đã được trả lời (uống, hoãn) thì tắt, không huỷ.
+@Test func alertingAnsweredAlarmStopped() {
+    let taken = Intake(medID: a.id, key: key(16, .sang), takenAt: oct(16, 8, 1), pills: 1)
+    let afterTaken = snap([a], intakes: [taken]).alarmChanges(existing: [ringing], now: oct(16, 8, 2))
+    #expect(afterTaken.stop == [ringing.id] && afterTaken.cancel.isEmpty)
+    let afterSnooze = snap([a], snoozes: [key(16, .sang): oct(16, 8, 12)]).alarmChanges(existing: [ringing], now: oct(16, 8, 2))
+    #expect(afterSnooze.stop == [ringing.id] && afterSnooze.cancel.isEmpty)
+}
+
+@Test func cancelsUnplannedAndSchedulesMissing() {
+    let s = snap([a])
+    let now = oct(16, 7, 0)
+    let plan = s.alarmOccurrences(now: now)
+    let stale = ExistingAlarm(id: UUID(), isAlerting: false, fireDate: oct(16, 9, 0))
+    let present = ExistingAlarm(id: plan[0].id, isAlerting: false, fireDate: plan[0].fireDate)
+    let c = s.alarmChanges(existing: [stale, present], now: now)
+    #expect(c.cancel == [stale.id])
+    #expect(c.stop.isEmpty)
+    #expect(c.schedule == Array(plan.dropFirst()))
+}

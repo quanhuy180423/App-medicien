@@ -39,30 +39,30 @@ enum AlarmScheduler {
     }
 
     private static func key(of alarm: Alarm, snapshot: Snapshot) -> DoseKey? {
-        guard alarm.state == .alerting, case .fixed(let fireDate) = alarm.schedule else { return nil }
+        guard alarm.state == .alerting, let fireDate = fireDate(of: alarm) else { return nil }
         return DoseKey.resolve(alarmID: alarm.id, fireDate: fireDate, times: snapshot.times, calendar: snapshot.calendar)
+    }
+
+    private static func fireDate(of alarm: Alarm) -> Date? {
+        if case .fixed(let date) = alarm.schedule { date } else { nil }
     }
 
     private static func apply(_ snapshot: Snapshot, now: Date) async {
         let manager = AlarmManager.shared
         guard manager.authorizationState == .authorized else { return }
-        let plan = snapshot.alarmOccurrences(now: now)
-        let planned = Set(plan.map(\.id))
         let existing: [Alarm]
         do { existing = try manager.alarms } catch { return DoseService.report("read alarms failed", error) }
-
-        for alarm in existing where !planned.contains(alarm.id) {
-            do {
-                if alarm.state != .alerting {
-                    try manager.cancel(id: alarm.id)
-                } else if let key = key(of: alarm, snapshot: snapshot), snapshot.status(of: key, now: now) != .due {
-                    // Đang reo mà cữ đã được trả lời (uống, hoãn, uống thiếu) trong app thì tắt; còn chờ thì để reo tiếp.
-                    try manager.stop(id: alarm.id)
-                }
-            } catch { DoseService.report("cancel alarm failed", error) }
+        // Quyết định (Ruling F/J) nằm trong MedicineCore và có test; ở đây chỉ thực hiện.
+        let changes = snapshot.alarmChanges(existing: existing.map {
+            ExistingAlarm(id: $0.id, isAlerting: $0.state == .alerting, fireDate: fireDate(of: $0))
+        }, now: now)
+        for id in changes.cancel {
+            do { try manager.cancel(id: id) } catch { DoseService.report("cancel alarm failed", error) }
         }
-        let present = Set(existing.map(\.id))
-        for occ in plan where !present.contains(occ.id) {
+        for id in changes.stop {
+            do { try manager.stop(id: id) } catch { DoseService.report("stop alarm failed", error) }
+        }
+        for occ in changes.schedule {
             do { _ = try await manager.schedule(id: occ.id, configuration: configuration(occ, snapshot: snapshot, now: now)) } catch {
                 DoseService.report("schedule alarm failed", error)
             }

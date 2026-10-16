@@ -26,10 +26,9 @@ extension Snapshot {
     public func status(of key: DoseKey, now: Date) -> DoseStatus? {
         let scheduled = scheduledMeds(at: key, now: now)
         guard !scheduled.isEmpty else { return nil }
-        let ids = Set(scheduled.map(\.id))
-        let here = intakes.filter { $0.key == key && ids.contains($0.medID) }
-        let taken = Set(here.map(\.medID)).count
-        if taken == scheduled.count { return .taken(at: here.map(\.takenAt).max()!) }
+        let here = scheduled.compactMap { index.byMed[$0.id]?[key] }
+        let taken = here.count
+        if taken == scheduled.count { return .taken(at: here.joined().map(\.takenAt).max()!) }
         if taken > 0 { return .partial(taken: taken, of: scheduled.count) }
         if now < key.start(times: times, calendar: calendar) { return .notYet }
         if skips.contains(key) { return .skipped }
@@ -53,10 +52,9 @@ extension Snapshot {
     public func spacingWarnings(at key: DoseKey, now: Date) -> [UUID: Date] {
         var result: [UUID: Date] = [:]
         for med in scheduledMeds(at: key, now: now) {
-            guard case .warn(let hours) = med.spacing else { continue }
-            let mine = intakes.filter { $0.medID == med.id }
-            guard !mine.contains(where: { $0.key == key }),
-                  let last = mine.filter({ $0.key < key }).max(by: { $0.takenAt < $1.takenAt }) else { continue }
+            guard case .warn(let hours) = med.spacing, !index.has(med.id, at: key),
+                  let last = index.byMed[med.id]?.values.joined().filter({ $0.key < key }).max(by: { $0.takenAt < $1.takenAt })
+            else { continue }
             let slotGap = key.start(times: times, calendar: calendar).timeIntervalSince(last.key.start(times: times, calendar: calendar))
             guard now.timeIntervalSince(last.takenAt) < min(hours * 3600, slotGap) - 3600 else { continue }
             result[med.id] = last.takenAt
@@ -67,13 +65,12 @@ extension Snapshot {
     public func lockScreenMedIDs(at key: DoseKey, now: Date) -> [UUID] {
         let warned = spacingWarnings(at: key, now: now)
         return scheduledMeds(at: key, now: now).map(\.id).filter { id in
-            warned[id] == nil && !intakes.contains { $0.medID == id && $0.key == key }
+            warned[id] == nil && !index.has(id, at: key)
         }
     }
 
     public func medIDsToRecord(_ requested: [UUID], at key: DoseKey) -> [UUID] {
-        let done = Set(intakes.lazy.filter { $0.key == key }.map(\.medID))
-        return requested.filter { !done.contains($0) }
+        requested.filter { !index.has($0, at: key) }
     }
 
     /// Uống trễ: ghi nhận từ lúc lần nhắc đầu tiên đã trôi qua một khoảng `interval`.

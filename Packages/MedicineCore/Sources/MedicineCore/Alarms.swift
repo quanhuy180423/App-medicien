@@ -1,6 +1,27 @@
 import CryptoKit
 import Foundation
 
+/// Báo thức đang có trên máy, rút gọn cho `alarmChanges`.
+public struct ExistingAlarm: Sendable {
+    public var id: UUID
+    public var isAlerting: Bool
+    /// nil khi lịch reo không phải giờ cố định.
+    public var fireDate: Date?
+
+    public init(id: UUID, isAlerting: Bool, fireDate: Date?) {
+        self.id = id
+        self.isAlerting = isAlerting
+        self.fireDate = fireDate
+    }
+}
+
+/// Việc cần làm với AlarmKit để báo thức trên máy khớp kế hoạch.
+public struct AlarmChanges: Sendable {
+    public var schedule: [AlarmOccurrence] = []
+    public var cancel: [UUID] = []
+    public var stop: [UUID] = []
+}
+
 public struct AlarmOccurrence: Hashable, Sendable {
     public enum Kind: Hashable, Sendable { case main, followUp(Int), snooze }
 
@@ -91,6 +112,27 @@ extension Snapshot {
             }
         }
         return result.sorted { $0.fireDate < $1.fireDate }
+    }
+
+    /// Ruling F/J: không bao giờ huỷ báo thức đang reo (giờ reo đã qua nên không còn trong kế hoạch);
+    /// chỉ tắt nó khi cữ của nó không còn chờ. Báo thức khác ngoài kế hoạch thì huỷ, thiếu thì đặt.
+    public func alarmChanges(existing: [ExistingAlarm], now: Date) -> AlarmChanges {
+        let plan = alarmOccurrences(now: now)
+        let planned = Set(plan.map(\.id))
+        var changes = AlarmChanges()
+        for alarm in existing where !planned.contains(alarm.id) {
+            if !alarm.isAlerting {
+                changes.cancel.append(alarm.id)
+            } else if let fire = alarm.fireDate,
+                      let key = DoseKey.resolve(alarmID: alarm.id, fireDate: fire, times: times, calendar: calendar),
+                      status(of: key, now: now) != .due {
+                // Cữ đã được trả lời (uống, hoãn, uống thiếu) hoặc đã hết hạn: tắt; còn chờ thì để reo tiếp.
+                changes.stop.append(alarm.id)
+            }
+        }
+        let present = Set(existing.map(\.id))
+        changes.schedule = plan.filter { !present.contains($0.id) }
+        return changes
     }
 
     public func lowStockNotifyDate(_ med: MedPlan, now: Date, thresholdDays: Int,
