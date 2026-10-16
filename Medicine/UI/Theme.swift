@@ -53,10 +53,13 @@ struct LinkButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(title, action: action)
-            .font(.title2.weight(.semibold))
-            .foregroundStyle(Color.accent)
-            .frame(maxWidth: .infinity, minHeight: 56)
+        Button(action: action) {
+            Text(title)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Color.accent)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .contentShape(Rectangle())
+        }
     }
 }
 
@@ -103,6 +106,8 @@ struct MedPhoto: View {
 struct StatusLabel: View {
     let status: DoseStatus
     let slot: Slot
+    /// Thẻ nổi bật đọc "Chưa đến giờ" thay vì giờ cữ cho trạng thái chưa tới.
+    var featured = false
 
     var body: some View {
         let (icon, text, color): (String, String, Color) = switch status {
@@ -111,7 +116,7 @@ struct StatusLabel: View {
         case .snoozed(let until): ("clock", "Nhắc lại lúc \(hmm(until))", .waitAmber)
         case .partial(let taken, let of): ("circle.lefthalf.filled", "Đã uống \(taken) trên \(of) loại", .waitAmber)
         case .missed: ("xmark.circle", "Bỏ lỡ", .ink2)
-        case .notYet: ("circle", AppSettings.load().times[slot].text, .ink2)
+        case .notYet: ("circle", featured ? "Chưa đến giờ" : AppSettings.load().times[slot].text, .ink2)
         }
         Label(text, systemImage: icon)
             .font(.title3.weight(.bold))

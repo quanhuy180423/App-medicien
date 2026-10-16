@@ -59,7 +59,7 @@ struct TodayView: View {
                 photos(pending)
                 Text("Tiếp theo · \(pending.count) loại thuốc").font(.title3).foregroundStyle(Color.ink2)
                 Text("\(key.slot.title) · \(snap.times[key.slot].text)").font(.title.weight(.bold))
-                StatusLabel(status: status, slot: key.slot)
+                StatusLabel(status: status, slot: key.slot, featured: true)
                 switch status {
                 case .due, .snoozed: BigButton(title: "Uống ngay") { router.presentedDose = key }
                 case .partial: BigButton(title: "Uống nốt") { router.presentedDose = key }

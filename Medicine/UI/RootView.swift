@@ -11,6 +11,8 @@ struct RootView: View {
             Tab("Lịch sử", systemImage: "clock") { Text("Lịch sử") }
         }
         .tint(.accent)
+        .foregroundStyle(Color.ink)
+        .preferredColorScheme(.light)
         .environment(router)
         .environment(\.locale, Locale(identifier: "vi_VN"))
         .fullScreenCover(isPresented: Binding(get: { router.presentedDose != nil },
