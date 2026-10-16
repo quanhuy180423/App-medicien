@@ -122,6 +122,7 @@ Phía trên có điều khiển phân đoạn **"Theo ngày" | "Nhóm đã dùng
 - Thuốc của nhóm đã kết thúc vẫn được lưu kèm ảnh, nhưng không xếp lịch và không đặt báo thức.
 - Các lần uống cũ không bị xoá. Vì "Dùng lại" tạo bản sao mới của thuốc (mục "Quy tắc thời gian"), mỗi bản sao có ID riêng, nên "Còn N viên" của đợt mới bắt đầu sạch, không lẫn các lần uống của đợt trước.
 - Có thay đổi cấu trúc SwiftData, nên cần lộ trình chuyển đổi dữ liệu (VersionedSchema) hoặc ghi rõ là phải xoá app trên simulator.
+  - Đã kiểm ngày 17/10/2026: cài bản nhánh này đè lên bản `main` (123f5e4, đã chạy `-seedDemo`) trên simulator, không xoá app — SwiftData tự chuyển đổi nhẹ, không lỗi, Tủ thuốc có đúng một nhóm "Tủ thuốc" đủ 4 thuốc và báo thức vẫn được đặt (24), nên không cần VersionedSchema.
 
 ## Quy tắc thời gian (Claude quyết, sau khi người đọc độc lập soát)
 
