@@ -10,10 +10,11 @@ struct TodayView: View {
     @Query private var meds: [Medication]
     @Query private var records: [IntakeRecord]
     @Query private var snoozes: [DoseSnooze]
+    @Query private var courses: [Course]
     @Environment(\.openURL) private var openURL
     // Chỉ để Hôm nay dựng lại khi Cài đặt đổi (giờ cữ, ngày báo sắp hết).
     @AppStorage("appSettings") private var settingsBlob: Data?
-    @State private var adding = false
+    @State private var creating = false
     @State private var alarmAuth = AlarmManager.shared.authorizationState
 
     var body: some View {
@@ -29,13 +30,13 @@ struct TodayView: View {
                 }
             }
             .navigationDestination(for: Medication.self) { MedicationDetailView(med: $0) }
-            .fullScreenCover(isPresented: $adding) { NewMedFlow() }
+            .sheet(isPresented: $creating) { NewGroupView { _ in router.tab = .cabinet } }
         }
         .task { for await state in AlarmManager.shared.authorizationUpdates { alarmAuth = state } }
     }
 
     private func content(now: Date) -> some View {
-        _ = (records.count, snoozes.count, settingsBlob)
+        _ = (records.count, snoozes.count, courses.count, settingsBlob)
         let snap = DoseService(context: modelContext).snapshot()
         let today = DayStamp(now, calendar: snap.calendar)
         return ScrollView {
@@ -59,7 +60,7 @@ struct TodayView: View {
     private var emptyState: some View {
         VStack(spacing: 20) {
             Text("Chưa có thuốc nào").font(.title.weight(.bold)).padding(.top, 40)
-            BigButton(title: "Thêm thuốc", icon: "plus") { adding = true }
+            BigButton(title: "Tạo nhóm thuốc", icon: "plus") { creating = true }
         }
         .frame(maxWidth: .infinity)
     }

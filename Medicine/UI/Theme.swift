@@ -89,6 +89,8 @@ struct MedPhoto: View {
     let data: Data?
     let label: String
     var radius: CGFloat = 18
+    /// Ô nhỏ (hàng ảnh trên thẻ nhóm): chỉ biểu tượng, nhãn đọc bằng VoiceOver.
+    var compact = false
 
     private static let tints = [0xD9C7E8, 0xF3D9B1, 0xC9E2D3, 0xC8D8EC].map { Color(hex: UInt($0)) }
 
@@ -102,12 +104,16 @@ struct MedPhoto: View {
             let tint = Self.tints[label.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.tints.count]
             shape.fill(tint.gradient)
                 .overlay {
-                    VStack(spacing: 6) {
-                        Image(systemName: "pills.fill").font(.largeTitle)
-                        Text(label).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                    if compact {
+                        Image(systemName: "pills.fill").font(.title3).foregroundStyle(Color.ink.opacity(0.55)).accessibilityLabel(label)
+                    } else {
+                        VStack(spacing: 6) {
+                            Image(systemName: "pills.fill").font(.largeTitle)
+                            Text(label).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                        }
+                        .foregroundStyle(Color.ink.opacity(0.55))
+                        .padding(8)
                     }
-                    .foregroundStyle(Color.ink.opacity(0.55))
-                    .padding(8)
                 }
         }
     }

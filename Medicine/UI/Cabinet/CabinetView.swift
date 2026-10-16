@@ -2,77 +2,78 @@ import MedicineCore
 import SwiftData
 import SwiftUI
 
-/// Tủ thuốc phẳng: mỗi thuốc một thẻ, thuốc sắp hết có hộp hổ phách và nút "Đã mua thêm".
+/// Tủ thuốc: mỗi nhóm đang dùng một thẻ; chạm thẻ mở chi tiết nhóm.
 struct CabinetView: View {
     @Environment(\.modelContext) private var modelContext
-    // Các @Query / @AppStorage này làm view dựng lại khi thuốc, ghi nhận hoặc Cài đặt đổi.
+    // Các @Query / @AppStorage này làm view dựng lại khi nhóm, thuốc, đợt, ghi nhận hoặc Cài đặt đổi.
+    @Query private var groups: [Prescription]
     @Query private var meds: [Medication]
+    @Query private var courses: [Course]
     @Query private var records: [IntakeRecord]
     @AppStorage("appSettings") private var settingsBlob: Data?
-    @State private var restocking: Medication?
-    @State private var adding = false
+    @State private var path: [GroupRoute] = []
+    @State private var creating = false
 
     var body: some View {
-        _ = (records.count, settingsBlob)
+        _ = (meds.count, courses.count, records.count, settingsBlob)
         let now = Date.now
-        let snap = DoseService(context: modelContext).snapshot(meds: meds)
+        let snap = DoseService(context: modelContext).snapshot()
         let lowIDs = Set(snap.lowStockMeds(days: AppSettings.load().lowStockDays, now: now).map(\.id))
-        let sorted = meds.sorted { $0.shownName.localizedStandardCompare($1.shownName) == .orderedAscending }
-        return NavigationStack {
+        let active = groups.filter(\.isActive).sorted { $0.currentCourse!.startDate > $1.currentCourse!.startDate }
+        return NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 16) {
-                    if sorted.isEmpty {
-                        Text("Chưa có thuốc nào").font(.title2).foregroundStyle(Color.ink2).padding(.top, 40)
+                    if active.isEmpty {
+                        VStack(spacing: 20) {
+                            Text("Chưa có nhóm thuốc nào").font(.title2).foregroundStyle(Color.ink2)
+                            BigButton(title: "Tạo nhóm mới") { creating = true }
+                        }
+                        .padding(.top, 40)
                     }
-                    ForEach(sorted) { med in
-                        medCard(med, snap: snap, now: now, low: lowIDs.contains(med.id))
+                    ForEach(active) { group in
+                        NavigationLink(value: GroupRoute(group: group)) {
+                            groupCard(group, snap: snap, now: now, lowIDs: lowIDs)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(16)
             }
             .background(Color.bg)
             .navigationTitle("Tủ thuốc")
-            .navigationSubtitle("\(meds.count) loại thuốc")
+            .navigationSubtitle("\(active.count) nhóm thuốc")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("+ Thêm thuốc") { adding = true }.font(.title3.weight(.semibold))
+                    Button("+ Tạo nhóm mới") { creating = true }.font(.title3.weight(.semibold))
                 }
             }
-            .sheet(item: $restocking) { RestockView(med: $0) }
-            .fullScreenCover(isPresented: $adding) { NewMedFlow() }
+            .navigationDestination(for: GroupRoute.self) { GroupDetailView(group: $0.group, startAdding: $0.startAdding) }
+            .sheet(isPresented: $creating) {
+                NewGroupView { path.append(GroupRoute(group: $0, startAdding: true)) }
+            }
         }
     }
 
-    private func medCard(_ med: Medication, snap: Snapshot, now: Date, low: Bool) -> some View {
-        let plan = med.plan(calendar: snap.calendar, times: snap.times)
-        let left = snap.remaining(plan)
-        let days = snap.daysCovered(plan, now: now)
+    private func groupCard(_ group: Prescription, snap: Snapshot, now: Date, lowIDs: Set<UUID>) -> some View {
+        let course = group.currentCourse!
+        let covered = course.meds.compactMap { snap.lastCoveredDay($0.plan(calendar: snap.calendar, times: snap.times), now: now) }.max()
         return Card {
-            NavigationLink { MedicationDetailView(med: med) } label: {
-                HStack(spacing: 14) {
-                    MedPhoto(data: med.photo, label: med.shownName).frame(width: 84, height: 84)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(med.shownName).font(.title2.weight(.bold))
-                        Text(med.scheduleText).font(.title3).foregroundStyle(Color.ink2)
-                        if !low {
-                            Label("Còn \(left) viên", systemImage: "checkmark.circle")
-                                .font(.title3.weight(.bold)).foregroundStyle(Color.okGreen)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
+            Text(group.name).font(.title.weight(.bold))
+            Text("\(course.meds.count) loại thuốc · bắt đầu \(dayText(DayStamp(course.startDate, calendar: snap.calendar)))")
+                .font(.title3).foregroundStyle(Color.ink2)
+            HStack(spacing: 8) {
+                ForEach(course.meds.prefix(5)) { MedPhoto(data: $0.photo, label: $0.shownName, compact: true).frame(width: 56, height: 56) }
+                if course.meds.count > 5 { Text("+\(course.meds.count - 5)").font(.title3.weight(.bold)).foregroundStyle(Color.ink2) }
             }
-            .buttonStyle(.plain)
-            if low {
-                VStack(alignment: .leading, spacing: 12) {
-                    Label(days == 0 ? "Đã hết thuốc" : "Còn \(left) viên, đủ khoảng \(days) ngày",
-                          systemImage: "exclamationmark.triangle.fill")
-                        .font(.title3.weight(.bold)).foregroundStyle(Color.lowInk)
-                    BigButton(title: "Đã mua thêm") { restocking = med }
-                }
-                .padding(14)
-                .background(Color.lowBg, in: RoundedRectangle(cornerRadius: 18))
+            if let covered {
+                Text("Đủ đến ngày \(dayText(covered))").font(.title3.weight(.semibold))
+            }
+            if course.meds.contains(where: { lowIDs.contains($0.id) }) {
+                Label("Có thuốc sắp hết", systemImage: "exclamationmark.triangle.fill")
+                    .font(.title3.weight(.bold)).foregroundStyle(Color.lowInk)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.lowBg, in: RoundedRectangle(cornerRadius: 18))
             }
         }
     }

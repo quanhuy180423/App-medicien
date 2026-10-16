@@ -1,0 +1,125 @@
+import MedicineCore
+import SwiftData
+import SwiftUI
+
+/// Đích điều hướng tới một nhóm; `startAdding` mở luôn luồng "Thêm thuốc" (nhóm vừa tạo).
+struct GroupRoute: Hashable {
+    let group: Prescription
+    var startAdding = false
+}
+
+/// Chi tiết nhóm đang dùng: tên, ngày, các thẻ thuốc của đợt đang mở, "+ Thêm thuốc".
+struct GroupDetailView: View {
+    let group: Prescription
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    // Các @Query / @AppStorage này làm view dựng lại khi thuốc, đợt, ghi nhận hoặc Cài đặt đổi.
+    @Query private var meds: [Medication]
+    @Query private var courses: [Course]
+    @Query private var records: [IntakeRecord]
+    @AppStorage("appSettings") private var settingsBlob: Data?
+    @State private var adding: Bool
+    @State private var restocking: Medication?
+    @State private var renaming = false
+    @State private var newName = ""
+    @State private var changingStart = false
+    @State private var newStart = Date.now
+    @State private var startRefused = false
+
+    init(group: Prescription, startAdding: Bool = false) {
+        self.group = group
+        _adding = State(initialValue: startAdding)
+    }
+
+    var body: some View {
+        _ = (meds.count, courses.count, records.count, settingsBlob)
+        let now = Date.now
+        let course = group.currentCourse
+        let courseMeds = course?.meds ?? []
+        let snap = DoseService(context: modelContext).snapshot(meds: courseMeds)
+        let lowIDs = Set(snap.lowStockMeds(days: AppSettings.load().lowStockDays, now: now).map(\.id))
+        let ids = Set(courseMeds.map(\.id))
+        let hasIntakes = records.contains { ids.contains($0.medID) }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(group.name).font(.largeTitle.weight(.bold))
+                    Spacer(minLength: 8)
+                    Button("Sửa tên") { newName = group.name; renaming = true }
+                        .font(.title3.weight(.semibold)).foregroundStyle(Color.accent)
+                }
+                Text("Tạo ngày \(dmy(group.createdAt)) · Bắt đầu \(dmy(course?.startDate ?? group.startDate))")
+                    .font(.title3).foregroundStyle(Color.ink2)
+                if let course, !hasIntakes {
+                    Button("Đổi ngày bắt đầu") { newStart = max(course.startDate, .now); changingStart = true }
+                        .font(.title3.weight(.semibold)).foregroundStyle(Color.accent)
+                }
+                if courseMeds.isEmpty {
+                    Text("Nhóm này chưa có thuốc").font(.title2).foregroundStyle(Color.ink2).padding(.vertical, 12)
+                }
+                ForEach(courseMeds) { med in
+                    MedCard(med: med, snap: snap, now: now, low: lowIDs.contains(med.id)) { restocking = med }
+                }
+                BigButton(title: "+ Thêm thuốc") { adding = true }
+                // Task 4: nút "Hết bệnh" (chính) và "Ngưng thuốc" (phụ) đặt ở đây.
+            }
+            .padding(16)
+        }
+        .background(Color.bg)
+        .navigationBarBackButtonHidden()
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { dismiss() } label: {
+                    HStack(spacing: 4) { Image(systemName: "chevron.left"); Text("Tủ thuốc") }.font(.title3.weight(.semibold))
+                }
+            }
+        }
+        .sheet(item: $restocking) { RestockView(med: $0) }
+        .fullScreenCover(isPresented: $adding) {
+            if let course = group.currentCourse { NewMedFlow(course: course) }
+        }
+        .sheet(isPresented: $changingStart) { startSheet }
+        .alert("Sửa tên nhóm", isPresented: $renaming) {
+            TextField("Tên nhóm", text: $newName)
+            Button("Lưu") {
+                let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { DoseService(context: modelContext).rename(group, to: trimmed) }
+            }
+            Button("Huỷ", role: .cancel) {}
+        }
+        .alert("Nhóm đã có lần uống, không đổi ngày được.", isPresented: $startRefused) {
+            Button("Đóng", role: .cancel) {}
+        }
+    }
+
+    private var startSheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 20) {
+                DatePicker("Bắt đầu từ", selection: $newStart, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                    .font(.title2.weight(.semibold))
+                BigButton(title: "Lưu") {
+                    changingStart = false
+                    if let course = group.currentCourse,
+                       !DoseService(context: modelContext).setStart(course, to: newStart) { startRefused = true }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .background(Color.bg)
+            .navigationTitle("Đổi ngày bắt đầu")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Huỷ") { changingStart = false }.font(.title3.weight(.semibold))
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    /// "17/10/2026"
+    private func dmy(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.day, .month, .year], from: date)
+        return "\(c.day!)/\(c.month!)/\(c.year!)"
+    }
+}

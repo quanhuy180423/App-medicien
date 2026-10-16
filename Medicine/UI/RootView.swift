@@ -9,6 +9,7 @@ struct RootView: View {
     // Các @Query / @AppStorage này làm chấm báo trên tab dựng lại khi thuốc, ghi nhận hoặc Cài đặt đổi.
     @Query private var meds: [Medication]
     @Query private var records: [IntakeRecord]
+    @Query private var courses: [Course]
     @AppStorage("appSettings") private var settingsBlob: Data?
 
     init() {
@@ -25,17 +26,17 @@ struct RootView: View {
     }
 
     private var hasLowStock: Bool {
-        _ = (meds.count, records.count, settingsBlob)
+        _ = (meds.count, records.count, courses.count, settingsBlob)
         return !DoseService(context: modelContext).snapshot()
             .lowStockMeds(days: AppSettings.load().lowStockDays, now: .now).isEmpty
     }
 
     var body: some View {
-        TabView {
-            Tab("Hôm nay", systemImage: "calendar") { TodayView() }
-            Tab("Tủ thuốc", systemImage: "cross.case") { CabinetView() }
+        TabView(selection: $router.tab) {
+            Tab("Hôm nay", systemImage: "calendar", value: AppTab.today) { TodayView() }
+            Tab("Tủ thuốc", systemImage: "cross.case", value: AppTab.cabinet) { CabinetView() }
                 .badge(hasLowStock ? Text("") : nil)
-            Tab("Lịch sử", systemImage: "clock") { HistoryView() }
+            Tab("Lịch sử", systemImage: "clock", value: AppTab.history) { HistoryView() }
         }
         .tint(.accent)
         .foregroundStyle(Color.ink)

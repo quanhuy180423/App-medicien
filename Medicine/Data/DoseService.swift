@@ -151,8 +151,12 @@ final class DoseService {
     /// Chỉ đổi được khi đợt chưa có lần uống nào (đọc lỗi cũng coi là đã có).
     func setStart(_ course: Course, to day: Date, now: Date = .now) -> Bool {
         let ids = Set(course.meds.map(\.id))
-        guard let taken = try? context.fetchCount(FetchDescriptor<IntakeRecord>(predicate: #Predicate { ids.contains($0.medID) })),
-              taken == 0 else { return false }
+        let taken: Int
+        do { taken = try context.fetchCount(FetchDescriptor<IntakeRecord>(predicate: #Predicate { ids.contains($0.medID) })) } catch {
+            Self.report("setStart count failed", error)
+            return false
+        }
+        guard taken == 0 else { return false }
         let start = Self.startDate(day, now: now)
         course.startDate = start
         course.meds.forEach { $0.startDate = start }
