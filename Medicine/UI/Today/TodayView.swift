@@ -15,6 +15,7 @@ struct TodayView: View {
     @State private var undo: (key: DoseKey, skipped: Bool)?
     // Chỉ để Hôm nay dựng lại khi Cài đặt đổi (giờ cữ, ngày báo sắp hết).
     @AppStorage("appSettings") private var settingsBlob: Data?
+    @State private var adding = false
     @State private var alarmAuth = AlarmManager.shared.authorizationState
 
     var body: some View {
@@ -29,6 +30,8 @@ struct TodayView: View {
                     NavigationLink("Cài đặt") { SettingsView() }.font(.title3.weight(.semibold))
                 }
             }
+            .navigationDestination(for: Medication.self) { MedicationDetailView(med: $0) }
+            .fullScreenCover(isPresented: $adding) { NewMedFlow() }
             .confirmationDialog(undo?.skipped == true ? "Cữ này đã bỏ qua" : "Cữ này đã uống rồi",
                                 isPresented: Binding(get: { undo != nil }, set: { if !$0 { undo = nil } }),
                                 titleVisibility: .visible, presenting: undo) { u in
@@ -69,8 +72,8 @@ struct TodayView: View {
 
     private var emptyState: some View {
         VStack(spacing: 20) {
-            Text("Chưa có đơn thuốc nào").font(.title.weight(.bold)).padding(.top, 40)
-            BigButton(title: "Thêm đơn thuốc", icon: "plus") {} // Task 11 nối luồng tạo đơn.
+            Text("Chưa có thuốc nào").font(.title.weight(.bold)).padding(.top, 40)
+            BigButton(title: "Thêm thuốc", icon: "plus") { adding = true }
         }
         .frame(maxWidth: .infinity)
     }
@@ -128,11 +131,12 @@ struct TodayView: View {
                   systemImage: "exclamationmark.triangle.fill")
                 .font(.title2.weight(.bold)).foregroundStyle(Color.waitAmber)
             if let end = snap.lastCoveredDay(plan, now: now) {
-                Text("Đủ đến ngày \(dayText(end)). Mua thêm rồi chụp để cộng vào.").font(.title3).foregroundStyle(Color.ink2)
+                Text("Đủ đến ngày \(dayText(end)). Mua thêm rồi bấm vào đây để cộng số viên.").font(.title3).foregroundStyle(Color.ink2)
             }
         }
         if let med = medication(plan.id) {
-            NavigationLink { MedicationDetailView(med: med) } label: { card }.buttonStyle(.plain)
+            // Theo giá trị, không theo nguồn: thẻ biến mất khi hết "sắp hết" mà màn chi tiết không bị đóng giữa chừng.
+            NavigationLink(value: med) { card }.buttonStyle(.plain)
         } else {
             card
         }

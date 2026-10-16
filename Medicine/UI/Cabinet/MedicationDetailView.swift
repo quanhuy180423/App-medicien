@@ -80,9 +80,7 @@ struct MedicationDetailView: View {
             .padding(16)
         }
         .sheet(isPresented: $editing) { EditSheet(med: med) }
-        .sheet(isPresented: $restocking) {
-            RestockSheet(name: med.shownName) { service.restock(med, pills: $0) }
-        }
+        .sheet(isPresented: $restocking) { RestockView(med: med) }
     }
 
     // MARK: - Khi uống gần nhau

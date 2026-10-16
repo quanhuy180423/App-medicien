@@ -10,8 +10,7 @@ struct CabinetView: View {
     @Query private var records: [IntakeRecord]
     @AppStorage("appSettings") private var settingsBlob: Data?
     @State private var restocking: Medication?
-    /// Task 13 nối luồng "Thêm thuốc" vào đây.
-    var onAddMed: () -> Void = {}
+    @State private var adding = false
 
     var body: some View {
         _ = (records.count, settingsBlob)
@@ -36,12 +35,11 @@ struct CabinetView: View {
             .navigationSubtitle("\(meds.count) loại thuốc")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("+ Thêm thuốc", action: onAddMed).font(.title3.weight(.semibold))
+                    Button("+ Thêm thuốc") { adding = true }.font(.title3.weight(.semibold))
                 }
             }
-            .sheet(item: $restocking) { med in
-                RestockSheet(name: med.shownName) { DoseService(context: modelContext).restock(med, pills: $0) }
-            }
+            .sheet(item: $restocking) { RestockView(med: $0) }
+            .fullScreenCover(isPresented: $adding) { NewMedFlow() }
         }
     }
 
