@@ -7,12 +7,28 @@ import SwiftUI
 /// Dữ liệu đang nhập của luồng "Thêm thuốc"; giữ ở ngoài để bấm "Quay lại" không mất gì.
 struct NewMedDraft {
     var name = ""
-    /// JPEG đã thu nhỏ. Khi lưu chỉ giữ ảnh đầu tiên (Task 14 sẽ đếm cả các vỉ sau).
+    /// JPEG đã thu nhỏ. Khi lưu chỉ giữ ảnh đầu tiên; các vỉ sau chỉ góp vào số viên.
     var photos: [Data] = []
+    /// Hộp viên đếm được của từng ảnh (cùng chỉ số với `photos`), chuẩn hoá 0…1 gốc trên-trái.
+    var boxes: [[CGRect]] = []
+    /// Mẹ đã tự sửa số viên bằng +/−.
+    var countEdited = false
     var manual = false
     var count = 0
     var packOf7 = false
     var doses: [Slot: Int] = [:]
+}
+
+extension NewMedDraft {
+    /// Số đếm của ảnh mới chỉ cộng vào tổng khi mẹ chưa tự sửa; sửa rồi thì số của mẹ được giữ nguyên.
+    mutating func absorb(detected: Int) {
+        if !countEdited { count = min(999, count + detected) }
+    }
+
+    mutating func edit(by delta: Int) {
+        countEdited = true
+        count = min(999, max(0, count + delta))
+    }
 }
 
 enum PillCountMode { case new, restock }
@@ -44,6 +60,8 @@ struct PillCountView: View {
     @State private var showCamera = false
     @State private var addingMore = false
     @State private var loadFailed = false
+    /// Số ảnh đang được đếm.
+    @State private var counting = 0
 
     private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
     private var chosen: Bool { !draft.photos.isEmpty || draft.manual }
@@ -99,11 +117,14 @@ struct PillCountView: View {
 
     private var counter: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let first = draft.photos.first {
-                MedPhoto(data: first, label: "Ảnh vỉ thuốc", radius: 24).frame(height: 320)
+            if let first = draft.photos.first, let image = UIImage(data: first) {
+                Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("Ảnh vỉ thuốc")
+                    .overlay { PillMarks(boxes: draft.boxes.first ?? []) }
+                    .frame(maxWidth: .infinity, maxHeight: 320)
+                    .background(Color.field)
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
                     .overlay(alignment: .bottomLeading) {
-                        // Task 14 đếm tự động; tới lúc đó mẹ nhập tay.
-                        Text("Mẹ nhập số viên nhé").font(.title3.weight(.bold)).foregroundStyle(.white)
+                        Text(countLabel).font(.title3.weight(.bold)).foregroundStyle(.white)
                             .padding(.horizontal, 14).padding(.vertical, 8)
                             .background(Color.ink.opacity(0.75), in: Capsule()).padding(12)
                     }
@@ -118,12 +139,12 @@ struct PillCountView: View {
                 Text("Số viên").font(.title3).foregroundStyle(Color.ink2)
                 HStack(spacing: 12) {
                     StepSquare(icon: "minus", label: draft.packOf7 ? "Bớt một gói" : "Bớt một viên", enabled: draft.count > 0) {
-                        draft.count = max(0, draft.count - step)
+                        draft.edit(by: -step)
                     }
                     Text(countText).font(.title.weight(.bold)).frame(maxWidth: .infinity)
                         .minimumScaleFactor(0.6).lineLimit(1)
                     StepSquare(icon: "plus", label: draft.packOf7 ? "Thêm một gói" : "Thêm một viên", enabled: draft.count + step <= 999) {
-                        draft.count += step
+                        draft.edit(by: step)
                     }
                 }
                 Toggle("Thuốc gói 7 viên", isOn: $draft.packOf7)
@@ -131,15 +152,22 @@ struct PillCountView: View {
             }
             if !draft.photos.isEmpty { addMoreButton }
             BigButton(title: mode == .new ? "Tiếp tục" : "Cộng vào", action: onDone).disabled(draft.count < 1 || busy)
-            LinkButton(title: "Chụp lại") { draft.photos = []; draft.manual = false }
+            LinkButton(title: "Chụp lại") { draft.photos = []; draft.boxes = []; draft.countEdited = false; draft.manual = false }
         }
+    }
+
+    private var detectedTotal: Int { draft.boxes.reduce(0) { $0 + $1.count } }
+
+    private var countLabel: String {
+        if counting > 0 { return "Đang đếm…" }
+        return detectedTotal > 0 ? "Đếm được \(detectedTotal) viên" : "Không đếm được, mẹ nhập số viên nhé"
     }
 
     private var countText: String {
         draft.packOf7 && draft.count % 7 == 0 ? "\(draft.count) viên (\(draft.count / 7) gói)" : "\(draft.count) viên"
     }
 
-    /// Có camera thì chụp tiếp, không thì chọn thêm từ thư viện. Ảnh thêm chưa cộng vào số viên (Task 14).
+    /// Có camera thì chụp tiếp, không thì chọn thêm từ thư viện. Số đếm của ảnh thêm cộng dồn vào số viên.
     @ViewBuilder
     private var addMoreButton: some View {
         if cameraAvailable {
@@ -161,6 +189,36 @@ struct PillCountView: View {
     private func add(_ data: Data) async {
         guard let jpeg = await Task.detached(operation: { downscaledJPEG(data) }).value else { loadFailed = true; return }
         draft.photos.append(jpeg)
+        draft.boxes.append([])
+        let index = draft.photos.count - 1
+        counting += 1
+        defer { counting -= 1 }
+        let boxes = (try? await Task.detached { () -> [CGRect] in
+            guard let cg = CGImageSourceCreateWithData(jpeg as CFData, nil).flatMap({ CGImageSourceCreateImageAtIndex($0, 0, nil) })
+            else { return [] }
+            return try await PillCounter.detect(in: cg)
+        }.value) ?? []
+        // "Chụp lại" trong lúc đang đếm thì bỏ kết quả.
+        guard draft.photos.indices.contains(index), draft.photos[index] == jpeg, draft.boxes.indices.contains(index) else { return }
+        draft.boxes[index] = boxes
+        draft.absorb(detected: boxes.count)
+    }
+}
+
+/// Vòng accent quanh từng viên. Phủ đúng lên khung ảnh đã fit nên toạ độ chuẩn hoá nhân thẳng với kích thước.
+private struct PillMarks: View {
+    let boxes: [CGRect]
+
+    var body: some View {
+        GeometryReader { geo in
+            ForEach(boxes.indices, id: \.self) { i in
+                let r = boxes[i]
+                let d = max(r.width * geo.size.width, r.height * geo.size.height) + 6
+                Circle().stroke(Color.accent, lineWidth: 4).frame(width: d, height: d)
+                    .position(x: r.midX * geo.size.width, y: r.midY * geo.size.height)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
