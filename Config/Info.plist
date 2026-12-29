@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>GoogleClientID</key>
+	<string>$(GOOGLE_CLIENT_ID)</string>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Để chuông reo đúng giờ uống thuốc, kể cả khi máy để im lặng.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Để chụp vỉ thuốc và đếm số viên.</string>
+	<key>PrivacyURL</key>
+	<string>$(PRIVACY_URL)</string>
+	<key>TermsURL</key>
+	<string>$(TERMS_URL)</string>
+</dict>
+</plist>

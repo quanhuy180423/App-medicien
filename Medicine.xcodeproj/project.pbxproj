@@ -6,14 +6,63 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		AB1C0DE01A2B3C4D5E6F7081 /* MedicineCore in Frameworks */ = {isa = PBXBuildFile; productRef = AB1C0DE21A2B3C4D5E6F7083 /* MedicineCore */; };
+		AB1C0DF01A2B3C4D5E6F7090 /* MedicineCore in Frameworks */ = {isa = PBXBuildFile; productRef = AB1C0DF11A2B3C4D5E6F7090 /* MedicineCore */; };
+		AB1C0DF21A2B3C4D5E6F7090 /* MedicineWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AB1C0DF31A2B3C4D5E6F7090 /* MedicineWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AB1C0DFA1A2B3C4D5E6F7090 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9BDE69ED3080CD3500A664BA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AB1C0DF91A2B3C4D5E6F7090;
+			remoteInfo = MedicineWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AB1C0DFC1A2B3C4D5E6F7090 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AB1C0DF21A2B3C4D5E6F7090 /* MedicineWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		9BDE69F53080CD3500A664BA /* Medicine.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Medicine.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB1C0DF31A2B3C4D5E6F7090 /* MedicineWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MedicineWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		AB1C0DF51A2B3C4D5E6F7090 /* Exceptions for "Medicine" folder in "MedicineWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				UI/Palette.swift,
+			);
+			target = AB1C0DF91A2B3C4D5E6F7090 /* MedicineWidget */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		9BDE69F73080CD3500A664BA /* Medicine */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AB1C0DF51A2B3C4D5E6F7090 /* Exceptions for "Medicine" folder in "MedicineWidget" target */,
+			);
 			path = Medicine;
+			sourceTree = "<group>";
+		};
+		AB1C0DF41A2B3C4D5E6F7090 /* MedicineWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MedicineWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -23,6 +72,15 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB1C0DE01A2B3C4D5E6F7081 /* MedicineCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AB1C0DF61A2B3C4D5E6F7090 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AB1C0DF01A2B3C4D5E6F7090 /* MedicineCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -33,6 +91,7 @@
 			isa = PBXGroup;
 			children = (
 				9BDE69F73080CD3500A664BA /* Medicine */,
+				AB1C0DF41A2B3C4D5E6F7090 /* MedicineWidget */,
 				9BDE69F63080CD3500A664BA /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +100,7 @@
 			isa = PBXGroup;
 			children = (
 				9BDE69F53080CD3500A664BA /* Medicine.app */,
+				AB1C0DF31A2B3C4D5E6F7090 /* MedicineWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -55,20 +115,46 @@
 				9BDE69F13080CD3500A664BA /* Sources */,
 				9BDE69F23080CD3500A664BA /* Frameworks */,
 				9BDE69F33080CD3500A664BA /* Resources */,
+				AB1C0DFC1A2B3C4D5E6F7090 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				AB1C0DFB1A2B3C4D5E6F7090 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				9BDE69F73080CD3500A664BA /* Medicine */,
 			);
 			name = Medicine;
 			packageProductDependencies = (
+				AB1C0DE21A2B3C4D5E6F7083 /* MedicineCore */,
 			);
 			productName = Medicine;
 			productReference = 9BDE69F53080CD3500A664BA /* Medicine.app */;
 			productType = "com.apple.product-type.application";
+		};
+		AB1C0DF91A2B3C4D5E6F7090 /* MedicineWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AB1C0DFD1A2B3C4D5E6F7090 /* Build configuration list for PBXNativeTarget "MedicineWidget" */;
+			buildPhases = (
+				AB1C0DF71A2B3C4D5E6F7090 /* Sources */,
+				AB1C0DF61A2B3C4D5E6F7090 /* Frameworks */,
+				AB1C0DF81A2B3C4D5E6F7090 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AB1C0DF41A2B3C4D5E6F7090 /* MedicineWidget */,
+			);
+			name = MedicineWidget;
+			packageProductDependencies = (
+				AB1C0DF11A2B3C4D5E6F7090 /* MedicineCore */,
+			);
+			productName = MedicineWidget;
+			productReference = AB1C0DF31A2B3C4D5E6F7090 /* MedicineWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -83,6 +169,9 @@
 					9BDE69F43080CD3500A664BA = {
 						CreatedOnToolsVersion = 26.6;
 					};
+					AB1C0DF91A2B3C4D5E6F7090 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 				};
 			};
 			buildConfigurationList = 9BDE69F03080CD3500A664BA /* Build configuration list for PBXProject "Medicine" */;
@@ -94,18 +183,29 @@
 			);
 			mainGroup = 9BDE69EC3080CD3500A664BA;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AB1C0DE11A2B3C4D5E6F7082 /* XCLocalSwiftPackageReference "Packages/MedicineCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9BDE69F63080CD3500A664BA /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				9BDE69F43080CD3500A664BA /* Medicine */,
+				AB1C0DF91A2B3C4D5E6F7090 /* MedicineWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		9BDE69F33080CD3500A664BA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AB1C0DF81A2B3C4D5E6F7090 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -122,14 +222,29 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AB1C0DF71A2B3C4D5E6F7090 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AB1C0DFB1A2B3C4D5E6F7090 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AB1C0DF91A2B3C4D5E6F7090 /* MedicineWidget */;
+			targetProxy = AB1C0DFA1A2B3C4D5E6F7090 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		9BDE69FE3080CD3600A664BA /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -177,7 +292,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -192,7 +307,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -234,7 +349,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -249,10 +364,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/Medicine.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9VFMKWJTBL;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				GOOGLE_CLIENT_ID = "";
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -263,6 +382,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				PRIVACY_URL = "";
 				PRODUCT_BUNDLE_IDENTIFIER = huytrinh.Medicine;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -272,6 +392,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				TERMS_URL = "";
 			};
 			name = Debug;
 		};
@@ -280,10 +401,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/Medicine.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9VFMKWJTBL;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				GOOGLE_CLIENT_ID = "";
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -294,11 +419,67 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				PRIVACY_URL = "";
 				PRODUCT_BUNDLE_IDENTIFIER = huytrinh.Medicine;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TERMS_URL = "";
+			};
+			name = Release;
+		};
+		AB1C0DFE1A2B3C4D5E6F7090 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/MedicineWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9VFMKWJTBL;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/MedicineWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Medicine;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = huytrinh.Medicine.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AB1C0DFF1A2B3C4D5E6F7090 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/MedicineWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9VFMKWJTBL;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/MedicineWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Medicine;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = huytrinh.Medicine.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
@@ -327,7 +508,34 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		AB1C0DFD1A2B3C4D5E6F7090 /* Build configuration list for PBXNativeTarget "MedicineWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AB1C0DFE1A2B3C4D5E6F7090 /* Debug */,
+				AB1C0DFF1A2B3C4D5E6F7090 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AB1C0DE11A2B3C4D5E6F7082 /* XCLocalSwiftPackageReference "Packages/MedicineCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/MedicineCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AB1C0DE21A2B3C4D5E6F7083 /* MedicineCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MedicineCore;
+		};
+		AB1C0DF11A2B3C4D5E6F7090 /* MedicineCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MedicineCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9BDE69ED3080CD3500A664BA /* Project object */;
 }
