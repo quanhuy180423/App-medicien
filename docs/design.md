@@ -543,7 +543,7 @@ Chưa có thuốc: "Tạo nhóm thuốc" là nút chính.
 - Ghi uống thành công: rung báo thành công một lần. Không rung ở chỗ khác.
 
 ## [GĐ7] Biểu tượng app (AC-137)
-Nền accent phẳng, một viên con nhộng nằm chéo màu kem, dấu tích accent trên viên. Không chữ, không bóng. Bản sáng, tối (nền 083F4A) và một màu; 1024x1024, không kênh trong suốt ở bản sáng.
+Nền accent phẳng, dấu tích ghép từ một viên nén màu kem và một viên con nhộng nửa kem nửa hổ phách (F4B24C). Không chữ, không bóng. Bản sáng, tối (nền 083F4A) và một màu; 1024x1024, không kênh trong suốt.
 
 Không làm đợt này: giao diện tối (app đang ép giao diện sáng ở mọi màn).
 
