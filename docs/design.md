@@ -45,7 +45,7 @@ Dev lưu cục bộ một giá trị chế độ (không cần màn riêng) đ�
 - AC-28: LoginView vẫn nằm dưới, DoseAlarmView phủ lên trên; đóng màn uống thì thấy lại màn đăng nhập.
 
 ### Màn đăng nhập `LoginView` [GĐ1] (AC-17, AC-18, AC-24, AC-35, AC-40, AC-52, AC-53)
-- Bố cục: `ScrollView` (để Dynamic Type lớn nhất vẫn cuộn được), một cột canh giữa theo chiều dọc khi đủ chỗ, lề 16. Từ trên xuống: biểu tượng `pills.fill` cỡ lớn trong vòng tròn màu nhấn (trang trí, ẩn khỏi VoiceOver) → tiêu đề → đoạn mô tả → (dòng lỗi, nếu có) → nút đăng nhập.
+- Bố cục: `ScrollView` (để Dynamic Type lớn nhất vẫn cuộn được), một cột canh giữa theo chiều dọc khi đủ chỗ, lề 16. Từ trên xuống: biểu tượng app cỡ 120, bo góc như trên màn hình chính (ảnh `AppMark`; trang trí, ẩn khỏi VoiceOver) → tiêu đề → đoạn mô tả → (dòng lỗi, nếu có) → nút đăng nhập.
 - Thành phần:
   - Nút: mới, kiểu `BigButton` nhưng nền đen (`Color.ink`), chữ trắng, kèm `apple.logo`, cao tối thiểu 68, chữ `.title2.weight(.bold)`, tự xuống dòng khi chữ lớn. Làm tay (không dùng `SignInWithAppleButton`) vì nút hệ thống không co theo Dynamic Type; vẫn theo kiểu Apple (nền đen, logo + chữ). Rủi ro nhỏ: App Review có thể đòi dùng nút hệ thống, khi đó đổi sang `SignInWithAppleButton` cao 68.
   - Dòng lỗi: `Label` biểu tượng + chữ, không cần thẻ.
@@ -191,7 +191,7 @@ Thứ tự làm gợi ý cho PM (mỗi bước chạy được riêng):
 9. Đang dở ở màn ba nút, nhập email hoặc nhập mã, bấm báo thức → DoseAlarmView → đóng → quay lại ĐÚNG bước đang dở, không về màn ba nút nếu đang ở bước khác (AC-83; xem "Giữ bước đang dở").
 
 ## [GĐ3] Màn chọn cách đăng nhập (sửa `LoginView`) (AC-72, AC-77, AC-78, AC-85)
-- Bố cục: giữ khung `LoginView` GĐ1 (ScrollView, cột canh giữa, lề 16, biểu tượng `pills.fill`, tiêu đề, mô tả, dòng lỗi). Dưới cùng là ba nút xếp dọc, cách nhau 14, mỗi nút rộng hết cột, tự xuống dòng khi chữ lớn, cuộn được. Thứ tự: Apple, Google, Email.
+- Bố cục: giữ khung `LoginView` GĐ1 (ScrollView, cột canh giữa, lề 16, biểu tượng app, tiêu đề, mô tả, dòng lỗi). Dưới cùng là ba nút xếp dọc, cách nhau 14, mỗi nút rộng hết cột, tự xuống dòng khi chữ lớn, cuộn được. Thứ tự: Apple, Google, Email.
 - Thành phần:
   - Apple: giữ nút GĐ1 (nền `Color.ink`, chữ trắng, `apple.logo`). Khuyến nghị Dev gộp `signInButton` thành một hàm dùng chung `providerButton(title:icon:background:foreground:border:busy:)` cho Apple và Google (cùng cao ≥ 68, `.title2.weight(.bold)`, nền Capsule, `.opacity(0.4)` khi khoá).
   - Google: mới, làm tay theo kiểu nút Apple để co theo Dynamic Type (không dùng nút của SDK Google, vì nút SDK không co chữ): nền trắng, viền 1,5 màu `Color.ink2`, chữ `Color.ink`, logo chữ "G" nhiều màu (ảnh trong Assets, tên `GoogleG`, theo bộ nhận diện Google; ẩn khỏi VoiceOver). Chưa có ảnh chính thức thì dùng biểu tượng thay thế `globe` (chữ nút không đổi, không chặn nghiệm thu, AC-72). Ảnh logo là việc của người dùng (Q-21), nên cung cấp trước khi phát hành vì Google có quy định thương hiệu cho nút đăng nhập; không có trong repo.
