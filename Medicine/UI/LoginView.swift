@@ -25,11 +25,10 @@ struct LoginView: View {
     private var chooser: some View {
         ScrollView {
             VStack(spacing: 20) {
-                Image(systemName: "pills.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(.white)
+                Image("AppMark")
+                    .resizable()
                     .frame(width: 120, height: 120)
-                    .background(Color.accent, in: Circle())
+                    .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
                     .accessibilityHidden(true)
                 Text("Nhắc uống thuốc").font(.largeTitle.weight(.bold)).multilineTextAlignment(.center)
                 Text("Đăng nhập để thuốc và lịch sử uống của bạn được lưu và đồng bộ giữa các máy.")
