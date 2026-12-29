@@ -1,3 +1,4 @@
+import AuthenticationServices
 import MedicineCore
 import SwiftData
 import SwiftUI
@@ -8,10 +9,39 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var settings = AppSettings.load()
     @State private var editing: Slot?
+    @Environment(AccountStore.self) private var account
+    @Environment(\.authorizationController) private var authorization
+    @Environment(\.webAuthenticationSession) private var webSession
+    @State private var signingIn = false
+    /// Dòng lỗi dưới nút "Đăng nhập lại"; nil = không có.
+    @State private var signInError: String?
+    @State private var mismatch: AccountRecord.Decision?
+    @State private var confirmSignOut = false
+    /// Sheet "Đăng nhập lại" bằng Email (AC-81); nil = đóng.
+    @State private var emailSheet: EmailLogin?
+    /// Sheet "Đăng nhập" khi máy chưa gắn tài khoản (AC-91); nil = đóng.
+    @State private var loginSheet: EmailLogin?
+    @State private var confirmDelete = false
+    @State private var showingPlus = false
+    @State private var deleteError: String?
+    private let sync = SyncEngine.shared
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                group("Tài khoản và đồng bộ") { accountBlock.disabled(account.deletingAccount) }
+                NavigationLink { RelativesView() } label: {
+                    Card {
+                        HStack(spacing: 12) {
+                            Label("Người thân", systemImage: "person.2.fill").font(.title2.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Color.ink2).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 36)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 group("Giờ các cữ") {
                     ForEach(Slot.allCases, id: \.self) { slot in
                         HStack {
@@ -33,18 +63,50 @@ struct SettingsView: View {
                 }
                 group("Sắp hết thuốc") {
                     Text("Báo khi còn đủ").font(.title2.weight(.semibold))
-                    HStack(spacing: 12) {
+                    AdaptiveRow {
                         stepButton("Bớt", icon: "minus", enabled: settings.lowStockDays > 1) { change { $0.lowStockDays -= 1 } }
                         Text("\(settings.lowStockDays) ngày").font(.title2.weight(.bold)).frame(maxWidth: .infinity)
                         stepButton("Thêm", icon: "plus", enabled: settings.lowStockDays < 10) { change { $0.lowStockDays += 1 } }
                     }
                 }
+                plusRow
             }
             .padding(16)
         }
         .background(Color.bg)
         .navigationTitle("Cài đặt")
+        .task { sync.refreshPending() }
         .sheet(item: $editing) { timeSheet($0) }
+        .sheet(isPresented: $showingPlus) { PlusSheet() }
+        .otherAccountAlert($mismatch)
+        .sheet(isPresented: Binding(get: { emailSheet != nil }, set: { if !$0 { emailSheet = nil } })) {
+            if let model = emailSheet {
+                EmailSteps(model: model, onBack: { emailSheet = nil }, onSignedIn: { emailSheet = nil }, onContinueLocally: { emailSheet = nil })
+                    .foregroundStyle(Color.ink)
+                    .preferredColorScheme(.light)
+            }
+        }
+        .sheet(isPresented: Binding(get: { loginSheet != nil }, set: { if !$0 { loginSheet = nil } })) {
+            if let model = loginSheet {
+                LoginView(email: model, onClose: { loginSheet = nil })
+                    .foregroundStyle(Color.ink)
+                    .preferredColorScheme(.light)
+            }
+        }
+        // Đăng nhập xong (kể cả không liên lạc được máy chủ) thì đóng sheet (AC-92).
+        .onChange(of: account.mode) { _, mode in if mode == .signedIn || mode == .noServer { loginSheet = nil } }
+        .alert("Xoá tài khoản?", isPresented: $confirmDelete) {
+            Button("Giữ lại", role: .cancel) {}
+            Button("Xoá tài khoản", role: .destructive) { Task { await deleteAccount() } }
+        } message: {
+            Text("Tài khoản, dữ liệu đã đồng bộ trên máy chủ và mọi liên kết người thân sẽ bị xoá vĩnh viễn. Thuốc, lịch sử và báo thức trên máy này vẫn còn. Gói Medicine Plus không tự huỷ, hãy huỷ ở Quản lý gói.")
+        }
+        .alert("Đăng xuất?", isPresented: $confirmSignOut) {
+            Button("Giữ lại", role: .cancel) {}
+            Button("Đăng xuất", role: .destructive) { account.signOut() }
+        } message: {
+            Text("Thuốc và lịch sử vẫn còn trên máy này, báo thức vẫn reo. Bạn cần đăng nhập lại để đồng bộ.")
+        }
         // Nút quay lại mặc định của iOS 26 chỉ có biểu tượng; cần chữ "Hôm nay".
         .navigationBarBackButtonHidden()
         .toolbar {
@@ -55,6 +117,123 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private var plusRow: some View {
+        Button { showingPlus = true } label: {
+            Card {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Medicine Plus", systemImage: "star.circle").font(.title2.weight(.semibold))
+                        if PlusStore.shared.isPlus { Text("Đang dùng").font(.title3).foregroundStyle(Color.ink2) }
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(Color.ink2).accessibilityHidden(true)
+                }
+                .frame(minHeight: 36)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Tài khoản, đúng một dòng trạng thái phiên, dòng đồng bộ, MỘT nút ("Đồng bộ ngay" hoặc "Đăng nhập lại"), "Đăng xuất"
+    /// (AC-21, 22, 29, 30, 44). Không chặn gì khác.
+    @ViewBuilder private var accountBlock: some View {
+        if account.record.identity == nil {
+            statusLine("Chưa đăng nhập", icon: "person.crop.circle.badge.questionmark", color: .ink2)
+            BigButton(title: "Đăng nhập") { loginSheet = EmailLogin() }
+        } else {
+            boundAccountBlock
+        }
+    }
+
+    @ViewBuilder private var boundAccountBlock: some View {
+        let now = Date.now
+        if let identity = account.record.identity, let line = account.record.accountLine {
+            Label(line, systemImage: "person.crop.circle.fill").font(.title3.weight(.semibold))
+                .accessibilityLabel(identity.spoken)
+        }
+        switch account.record.mode(now: now) {
+        case .signedIn: statusLine("Đã đăng nhập", icon: "checkmark.circle", color: .okGreen)
+        case .noServer: statusLine("Chưa đăng nhập được máy chủ. Dữ liệu vẫn an toàn trên máy", icon: "exclamationmark.triangle.fill", color: .waitAmber)
+        case .expired: statusLine("Cần đăng nhập lại để đồng bộ", icon: "lock.fill", color: .waitAmber)
+        case .localOnly: statusLine("Chưa đăng nhập", icon: "person.crop.circle.badge.questionmark", color: .ink2)
+        case .signedOut: EmptyView()
+        }
+        if account.record.mode(now: now) == .signedIn {
+            syncLine
+            SecondaryButton(title: "Đồng bộ ngay") { Task { await sync.syncNow() } }
+                .disabled(sync.phase == .syncing)
+        } else if account.record.showsReLogin(now: now) {
+            BigButton(title: signingIn ? "Đang đăng nhập..." : "Đăng nhập lại") { Task { await reSignIn() } }
+                .disabled(signingIn)
+            if let signInError { statusLine(signInError, icon: "exclamationmark.triangle.fill", color: .danger) }
+        }
+        if account.record.showsSignOut(now: now) {
+            Divider().overlay(Color.divider)
+            SecondaryButton(title: "Đăng xuất", color: .danger) { confirmSignOut = true }
+            Button {
+                deleteError = nil
+                confirmDelete = true
+            } label: {
+                HStack(spacing: 10) {
+                    if account.deletingAccount { ProgressView() }
+                    Text(account.deletingAccount ? "Đang xoá..." : "Xoá tài khoản")
+                }
+                .font(.title3.weight(.semibold)).foregroundStyle(Color.danger)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if let deleteError { statusLine(deleteError, icon: "exclamationmark.triangle.fill", color: .danger) }
+        }
+    }
+
+    /// Đúng một trong ba dòng của AC-44, cộng "Đang đồng bộ..." thoáng qua.
+    @ViewBuilder private var syncLine: some View {
+        let cal = Calendar.current
+        switch SyncStatusLine.of(syncing: sync.phase == .syncing, failed: sync.phase == .failed, pending: sync.pendingCount, lastSyncedAt: sync.lastSyncedAt) {
+        case .syncing:
+            Label { Text("Đang đồng bộ...") } icon: { ProgressView() }
+                .font(.title3.weight(.bold)).foregroundStyle(Color.ink2)
+        case .upToDate(let at): statusLine("Đã đồng bộ lúc \(clockHHmm(at, calendar: cal))", icon: "checkmark.circle", color: .okGreen)
+        case .pending(let n): statusLine("Chờ đồng bộ (\(n) thay đổi)", icon: "clock", color: .waitAmber)
+        case .failed: statusLine("Chưa đồng bộ được. Dữ liệu vẫn an toàn trên máy", icon: "exclamationmark.triangle.fill", color: .waitAmber)
+        }
+    }
+
+    private func statusLine(_ text: String, icon: String, color: Color) -> some View {
+        Label(text, systemImage: icon).font(.title3.weight(.bold)).foregroundStyle(color)
+    }
+
+    /// "Đăng nhập lại" chạy đúng cách đã gắn (AC-81).
+    private func reSignIn() async {
+        let provider = account.record.identity?.provider ?? .apple
+        if provider == .email {
+            emailSheet = EmailLogin(prefill: account.record.identity?.id)
+            return
+        }
+        signingIn = true
+        signInError = nil
+        let outcome = provider == .google
+            ? await account.signInGoogle { try await GoogleSignIn.credential(nonce: $0, session: webSession) }
+            : await account.signIn { try await authorization.appleCredential(nonce: $0) }
+        signingIn = false
+        switch outcome {
+        case .failed:
+            signInError = provider == .google ? GoogleSignIn.failedText
+                : "Chưa đăng nhập được. Hãy kiểm tra tài khoản Apple trên máy rồi thử lại."
+        case .notConfigured: signInError = GoogleSignIn.notReadyText
+        case .differentAccount(let decision): mismatch = decision
+        case .success, .noServer, .cancelled: break
+        }
+        if let signInError { AccessibilityNotification.Announcement(signInError).post() }
+    }
+
+    private func deleteAccount() async {
+        deleteError = await account.deleteAccount()
+        AccessibilityNotification.Announcement(deleteError ?? "Chưa đăng nhập").post()
     }
 
     private func change(_ edit: (inout AppSettings) -> Void) {
@@ -77,6 +256,7 @@ struct SettingsView: View {
                 .font(.title.weight(.bold))
                 .frame(minWidth: 112, minHeight: 56)
                 .background(Color.field, in: RoundedRectangle(cornerRadius: 16))
+                .outlined(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Giờ cữ \(slot.title.lowercased()), \(settings.times[slot].text)")
@@ -99,21 +279,16 @@ struct SettingsView: View {
         return times
     }
 
-    /// Hàng nút chọn một: mục đang chọn có nền cam, chữ trắng và dấu tích.
+    /// Hàng nút chọn một: mục đang chọn có viền nhấn dày và dấu tích.
     private func chips(_ values: [Int], selected: Int, text: @escaping (Int) -> String, pick: @escaping (Int) -> Void) -> some View {
-        HStack(spacing: 8) {
+        AdaptiveRow {
             ForEach(values, id: \.self) { v in
                 let on = v == selected
                 Button { pick(v) } label: {
-                    HStack(spacing: 4) {
-                        if on { Image(systemName: "checkmark") }
-                        Text(text(v))
-                    }
-                    .font(.title3.weight(.bold))
-                    .minimumScaleFactor(0.7).lineLimit(1)
-                    .foregroundStyle(on ? Color.white : Color.ink)
+                    Text(text(v)).font(.title3.weight(.bold))
+                    .minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 8)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(on ? Color.accent : Color.field, in: Capsule())
+                    .chip(on: on, ink: .ink)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -124,9 +299,10 @@ struct SettingsView: View {
     private func stepButton(_ title: String, icon: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: icon)
-                .font(.title3.weight(.bold))
+                .font(.title3.weight(.bold)).padding(.horizontal, 12)
                 .frame(minWidth: 96, minHeight: 56)
                 .background(Color.field, in: Capsule())
+                .outlined(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

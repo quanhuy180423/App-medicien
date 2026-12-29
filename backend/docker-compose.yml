@@ -1,0 +1,21 @@
+# MongoDB + Mailpit (hộp thư giả cho OTP) cho dev/test. Cổng 27018 (không phải 27017) để không đụng mongod cài sẵn trên máy.
+services:
+  mongo:
+    image: mongo:8
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  # SMTP 1025 và giao diện/API web 8025, chỉ trên 127.0.0.1 (không đụng 27018, 8080, 8081).
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+volumes:
+  mongo-data:

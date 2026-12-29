@@ -12,6 +12,12 @@ extension DoseKey {
             .first { $0.start(times: times, calendar: calendar) >= date }!
     }
 
+    /// Cữ đầu tiên chưa quá hạn lúc `date`.
+    public static func firstExpiring(after date: Date, times: SlotTimes, calendar: Calendar) -> DoseKey {
+        neighbours(of: date, calendar: calendar).flatMap { day in Slot.allCases.map { DoseKey(day: day, slot: $0) } }
+            .first { $0.cutoff(times: times, calendar: calendar) > date }!
+    }
+
     /// Cữ cuối cùng có giờ bắt đầu ≤ `date`; chưa tới Sáng thì lấy Tối hôm trước.
     public static func lastStarting(atOrBefore date: Date, times: SlotTimes, calendar: Calendar) -> DoseKey {
         neighbours(of: date, calendar: calendar).flatMap { day in Slot.allCases.map { DoseKey(day: day, slot: $0) } }

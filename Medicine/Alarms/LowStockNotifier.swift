@@ -21,7 +21,10 @@ enum LowStockNotifier {
             let when = snapshot.calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
             let request = UNNotificationRequest(identifier: prefix + med.id.uuidString, content: content,
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
-            do { try await center.add(request) } catch { DoseService.report("low-stock notification failed", error) }
+            do { try await center.add(request) } catch UNError.notificationsNotAllowed {
+                // Chưa có quyền thông báo là bình thường (mẹ từ chối hoặc chưa trả lời), không phải lỗi lập trình.
+                return DoseService.log("low-stock notification not allowed", med.id)
+            } catch { DoseService.report("low-stock notification failed", error) }
         }
     }
 }

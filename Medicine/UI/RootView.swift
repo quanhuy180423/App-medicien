@@ -1,3 +1,4 @@
+import AlarmKit
 import MedicineCore
 import SwiftData
 import SwiftUI
@@ -5,7 +6,8 @@ import SwiftUI
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var modelContext
-    @State private var router = AppRouter()
+    // AppRouter nằm ở AppEntry vì cửa sổ màn uống (`AlarmWindowAnchor`) cũng dùng.
+    @Environment(AppRouter.self) private var router
     // Các @Query / @AppStorage này làm chấm báo trên tab dựng lại khi thuốc, ghi nhận hoặc Cài đặt đổi.
     @Query private var meds: [Medication]
     @Query private var records: [IntakeRecord]
@@ -14,7 +16,7 @@ struct RootView: View {
 
     init() {
         // Chấm báo trên tab Tủ thuốc màu cam đậm thay vì đỏ mặc định.
-        let dot = UIColor(Color(hex: 0xC77700))
+        let dot = UIColor(Color.badge)
         let appearance = UITabBarAppearance()
         appearance.configureWithDefaultBackground()
         for item in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
@@ -32,6 +34,7 @@ struct RootView: View {
     }
 
     var body: some View {
+        @Bindable var router = router
         TabView(selection: $router.tab) {
             Tab("Hôm nay", systemImage: "calendar", value: AppTab.today) { TodayView() }
             Tab("Tủ thuốc", systemImage: "cross.case", value: AppTab.cabinet) { CabinetView() }
@@ -41,20 +44,25 @@ struct RootView: View {
         .tint(.accent)
         .foregroundStyle(Color.ink)
         .preferredColorScheme(.light)
-        .environment(router)
         .environment(\.locale, Locale(identifier: "vi_VN"))
-        .fullScreenCover(isPresented: Binding(get: { router.presentedDose != nil },
-                                              set: { if !$0 { router.presentedDose = nil } })) {
-            if let key = router.presentedDose { DoseAlarmView(key: key).id(key).environment(router) }
-        }
         // Chặn mở màn uống cho cữ đã đóng (quá cutoff): ghi nhận lúc này là liều cũ mà kiểm tra giãn cách không thấy.
         .onChange(of: router.presentedDose) { _, key in
-            // Báo thức hơn Chấm điểm: sheet đang mở sẽ chặn màn báo thức. Thẻ Hôm nay vẫn còn nên không mất gì.
-            if key != nil { router.ratingCourse = nil }
             let snap = DoseService(context: modelContext).snapshot()
             if let key, Date.now >= key.cutoff(times: snap.times, calendar: snap.calendar) { router.presentedDose = nil }
         }
         .sheet(item: $router.ratingCourse) { RatingSheet(course: $0) }
+        // App đang hiện mà báo thức reo (chạm Dynamic Island không đổi scenePhase): tự mở màn uống.
+        .task {
+            for await alarms in AlarmManager.shared.alarmUpdates {
+                // Ở nền thì để nhánh scenePhase bên dưới lo khi app trở lại.
+                guard UIApplication.shared.applicationState != .background else { continue }
+                let snap = DoseService(context: modelContext).snapshot()
+                guard let ring = snap.alarmToOpen(existing: alarms.map(AlarmScheduler.existing),
+                                                  opened: router.openedAlarms, now: .now) else { continue }
+                router.openedAlarms.insert(ring.id)
+                router.presentedDose = ring.key
+            }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             let service = DoseService(context: modelContext)
@@ -63,6 +71,7 @@ struct RootView: View {
             // Tìm cữ đang reo trước khi refresh để không mất dấu báo thức đang reo.
             if let key = AlarmScheduler.alertingDose(snapshot: service.snapshot()) { router.presentedDose = key }
             Task { await service.refreshReminders() }
+            SyncEngine.shared.requestSync()
         }
     }
 }

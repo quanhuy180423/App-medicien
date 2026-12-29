@@ -24,7 +24,7 @@ struct MedicationDetailView: View {
 
     var body: some View {
         Group {
-            if gone { Color.bg } else { content }
+            if gone { Color.bg } else { GoneGuard(model: med) { content } }
         }
         .background(Color.bg)
         .navigationBarBackButtonHidden()
@@ -54,6 +54,15 @@ struct MedicationDetailView: View {
                     Label("Còn \(left) viên", systemImage: left > 0 ? "checkmark.circle" : "exclamationmark.triangle.fill")
                         .font(.title2.weight(.bold)).foregroundStyle(left > 0 ? Color.okGreen : Color.lowInk)
                     Text(med.scheduleText).font(.title3)
+                    if PastDoses.isWaiting(med.pastDoses, now: .now) {
+                        // Màn để mở qua 0:00 thì dòng này cũng tự mất.
+                        TimelineView(.everyMinute) { time in
+                            if PastDoses.isWaiting(med.pastDoses, now: time.date) {
+                                Label("Lịch mới bắt đầu từ ngày mai. Hôm nay vẫn theo lịch cũ.", systemImage: "calendar")
+                                    .font(.title3).foregroundStyle(Color.waitAmber)
+                            }
+                        }
+                    }
                     Text(end.map { "Đủ đến ngày \(dayText($0))" } ?? "Đã hết thuốc").font(.title3).foregroundStyle(Color.ink2)
                     BigButton(title: "Đã mua thêm") { restocking = true }
                 }
@@ -64,6 +73,7 @@ struct MedicationDetailView: View {
                         .font(.title2.weight(.semibold)).foregroundStyle(Color.danger)
                         .frame(maxWidth: .infinity, minHeight: 56)
                         .background(Color.dangerBg, in: Capsule())
+                        .outlined(Capsule(), color: .danger)
                 }
                 .buttonStyle(.plain)
                 .confirmationDialog("Xoá \(med.shownName)?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -89,7 +99,7 @@ struct MedicationDetailView: View {
         let hours = med.spacingMinHours
         return Card {
             Text("Khi uống gần nhau").font(.title2.weight(.bold))
-            HStack(spacing: 8) {
+            AdaptiveRow {
                 choice("Cảnh báo", on: hours != nil) { med.spacingMinHours = hours ?? Self.defaultSpacingHours }
                 choice("Không cảnh báo", on: hours == nil) { med.spacingMinHours = nil }
             }
@@ -108,14 +118,9 @@ struct MedicationDetailView: View {
 
     private func choice(_ title: String, on: Bool, pick: @escaping () -> Void) -> some View {
         Button(action: pick) {
-            HStack(spacing: 4) {
-                if on { Image(systemName: "checkmark") }
-                Text(title)
-            }
-            .font(.title3.weight(.bold)).minimumScaleFactor(0.7).lineLimit(1)
-            .foregroundStyle(on ? Color.white : Color.ink)
+            Text(title).font(.title3.weight(.bold)).minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(on ? Color.accent : Color.field, in: Capsule())
+            .chip(on: on, ink: .ink)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -154,6 +159,9 @@ private struct EditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var doses: [Slot: Int]
+    /// Đang hỏi cữ mới bắt đầu từ khi nào; `askedAt` là lúc bấm "Lưu".
+    @State private var question: AddedSlotQuestion?
+    @State private var askedAt = Date.now
 
     init(med: Medication) {
         self.med = med
@@ -163,6 +171,10 @@ private struct EditSheet: View {
     }
 
     var body: some View {
+        GoneGuard(model: med) { content }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Sửa thuốc").font(.largeTitle.weight(.bold)).padding(.top, 24)
@@ -173,18 +185,37 @@ private struct EditSheet: View {
                 Text("Uống vào cữ nào?").font(.title3).foregroundStyle(Color.ink2)
                 SlotDosePicker(doses: $doses)
                 if doses.isEmpty { Text("Chưa chọn cữ nào.").font(.title3).foregroundStyle(Color.danger) }
-                BigButton(title: "Lưu") {
-                    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                    med.name = trimmed.isEmpty ? nil : trimmed
-                    med.slotDoses = Dictionary(uniqueKeysWithValues: doses.map { ($0.key.rawValue, $0.value) })
-                    DoseService(context: modelContext).didChange()
-                    dismiss()
-                }
+                BigButton(title: "Lưu", action: trySave)
                 .disabled(doses.isEmpty)
                 LinkButton(title: "Huỷ") { dismiss() }
             }
             .padding(.horizontal, 16)
         }
         .background(Color.bg)
+        .alert(AddedSlotQuestion.title, isPresented: Binding(get: { question != nil }, set: { if !$0 { question = nil } }),
+               presenting: question) { _ in
+            Button("Từ ngày mai") { save(fromTomorrow: true) }
+            Button("Từ hôm nay") { save(fromTomorrow: false) }
+            Button("Quay lại", role: .cancel) {}
+        } message: { Text($0.message) }
+    }
+
+    private var newDoses: [String: Int] { Dictionary(uniqueKeysWithValues: doses.map { ($0.key.rawValue, $0.value) }) }
+
+    private func trySave() {
+        askedAt = .now
+        let id = med.id
+        let records = (try? modelContext.fetch(FetchDescriptor<IntakeRecord>(predicate: #Predicate { $0.medID == id }))) ?? []
+        question = AddedSlotQuestion(history: med.pastDoses, current: med.slotDoses, new: newDoses, takenAt: records.map(\.takenAt),
+                                     now: askedAt, times: AppSettings.load().times, calendar: .current)
+        if question == nil { save(fromTomorrow: nil) }
+    }
+
+    private func save(fromTomorrow: Bool?) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        med.name = trimmed.isEmpty ? nil : trimmed
+        med.setSchedule(newDoses, fromTomorrow: fromTomorrow, now: askedAt, times: AppSettings.load().times)
+        DoseService(context: modelContext).didChange()
+        dismiss()
     }
 }

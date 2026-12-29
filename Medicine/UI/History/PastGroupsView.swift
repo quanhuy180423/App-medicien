@@ -66,7 +66,7 @@ struct PastGroupsView: View {
         _ = courses.count
         let needle = search.trimmingCharacters(in: .whitespacesAndNewlines).folded
         return groups
-            .filter { g in !g.courses.isEmpty && !g.courses.contains(where: \.isOpen) }
+            .filter { g in !g.isGone && !g.liveCourses.isEmpty && !g.liveCourses.contains(where: \.isOpen) }
             .filter { g in
                 switch filter {
                 case .all: true
@@ -75,7 +75,7 @@ struct PastGroupsView: View {
                 }
             }
             .filter { g in
-                needle.isEmpty || g.name.folded.contains(needle) || g.courses.contains { ($0.note ?? "").folded.contains(needle) }
+                needle.isEmpty || g.name.folded.contains(needle) || g.liveCourses.contains { ($0.note ?? "").folded.contains(needle) }
             }
             .sorted { ($0.currentCourse?.endDate ?? .distantPast) > ($1.currentCourse?.endDate ?? .distantPast) }
     }

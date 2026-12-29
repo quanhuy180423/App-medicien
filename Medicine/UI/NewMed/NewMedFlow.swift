@@ -25,8 +25,8 @@ struct NewMedFlow: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Bước 2 trên 2").font(.title3).foregroundStyle(Color.ink2)
-                HStack(spacing: 14) {
-                    MedPhoto(data: draft.photos.first, label: shownName).frame(width: 72, height: 72)
+                AdaptiveRow(alignment: .leading, spacing: 14) {
+                    MedPhoto(data: draft.photos.first, label: shownName, compact: true).frame(width: 72, height: 72)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(shownName).font(.title2.weight(.bold))
                         Text("Có \(draft.count) viên").font(.title3).foregroundStyle(Color.ink2)

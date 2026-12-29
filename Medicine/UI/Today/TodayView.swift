@@ -14,6 +14,8 @@ struct TodayView: View {
     @Environment(\.openURL) private var openURL
     // Chỉ để Hôm nay dựng lại khi Cài đặt đổi (giờ cữ, ngày báo sắp hết).
     @AppStorage("appSettings") private var settingsBlob: Data?
+    // "Đã hiểu" của biểu ngữ uống trùng: khoá (thuốc, ngày, cữ) → số ghi nhận lúc bấm; chỉ trên máy này, lưu qua lần mở lại.
+    @AppStorage("duplicateDismissed") private var dismissedBlob: Data?
     @State private var creating = false
     @State private var alarmAuth = AlarmManager.shared.authorizationState
 
@@ -36,21 +38,21 @@ struct TodayView: View {
     }
 
     private func content(now: Date) -> some View {
-        _ = (records.count, snoozes.count, courses.count, settingsBlob)
+        _ = (records.count, snoozes.count, courses.count, settingsBlob, dismissedBlob)
         let snap = DoseService(context: modelContext).snapshot()
         let today = DayStamp(now, calendar: snap.calendar)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(dateText(now, calendar: snap.calendar)).font(.title2).foregroundStyle(Color.ink2)
+                ForEach(duplicates(today: today, calendar: snap.calendar), id: \.id) { duplicateCard($0, today: today, calendar: snap.calendar) }
+                SameNameWarnings()
+                if snap.meds.isEmpty { emptyState } else { featuredCard(snap, today: today, now: now) }
                 if alarmAuth != .authorized { alarmPermissionCard }
-                ForEach(unratedCourses) { ratingCard($0) }
-                if snap.meds.isEmpty {
-                    emptyState
-                } else {
-                    featuredCard(snap, today: today, now: now)
+                if !snap.meds.isEmpty {
                     ForEach(lowStock(snap, now: now), id: \.id) { lowStockCard($0, snap: snap, now: now) }
                     DoseTable(snap: snap, keys: snap.keys(on: today, now: now), now: now, meds: meds)
                 }
+                ForEach(unratedCourses) { ratingCard($0) }
             }
             .padding(16)
         }
@@ -66,13 +68,32 @@ struct TodayView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// Chỉ ngày hôm nay, chưa "Đã hiểu"; thuốc đã xoá không hiện (DoseService bỏ ghi nhận của thuốc không còn).
+    private func duplicates(today: DayStamp, calendar: Calendar) -> [DuplicateDose] {
+        let dismissed = dismissedBlob.flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]
+        return DuplicateDose.find(DoseService(context: modelContext).allMedsSnapshot().intakes, day: today).filter { !$0.isDismissed(dismissed) }
+    }
+
+    private func duplicateCard(_ dose: DuplicateDose, today: DayStamp, calendar: Calendar) -> some View {
+        let text = dose.message(name: name(dose.medID), calendar: calendar)
+        return Card(tint: .dangerBg) {
+            Label(text, systemImage: "exclamationmark.triangle.fill")
+                .font(.title3.weight(.bold)).foregroundStyle(Color.danger)
+                .accessibilityLabel("Cảnh báo: \(text)")
+            SecondaryButton(title: "Đã hiểu") {
+                let old = dismissedBlob.flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]
+                dismissedBlob = try? JSONEncoder().encode(dose.dismissing(old, today: today))
+            }
+        }
+    }
+
     /// Hiện cả khi chưa trả lời hộp xin quyền lẫn khi đã từ chối.
     private var alarmPermissionCard: some View {
         Card {
             Label("Chưa bật chuông báo thức", systemImage: "bell.slash.fill")
                 .font(.title2.weight(.bold)).foregroundStyle(Color.waitAmber)
-            Text("Không có chuông, app không nhắc được mẹ uống thuốc.").font(.title3).foregroundStyle(Color.ink2)
-            BigButton(title: "Mở Cài đặt") {
+            Text("Không có chuông, app không nhắc uống thuốc được.").font(.title3).foregroundStyle(Color.ink2)
+            SecondaryButton(title: "Mở Cài đặt") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
         }
@@ -80,14 +101,14 @@ struct TodayView: View {
 
     /// Đợt đã đóng chưa chấm và chưa bị "Bỏ qua", mới kết thúc ở trên.
     private var unratedCourses: [Course] {
-        courses.filter { !$0.isOpen && $0.rating == nil && !$0.ratingDismissed }
+        courses.filter { !$0.isGone && !$0.isOpen && $0.rating == nil && !$0.ratingDismissed }
             .sorted { $0.endDate! > $1.endDate! }
     }
 
     private func ratingCard(_ course: Course) -> some View {
         Card {
-            Text("Nhóm \(course.group?.name ?? "") đã xong, mẹ chấm điểm nhé").font(.title2.weight(.bold))
-            BigButton(title: "Chấm điểm") { router.ratingCourse = course }
+            Text("Nhóm \(course.group?.name ?? "") đã xong, chấm điểm nhé").font(.title2.weight(.bold))
+            SecondaryButton(title: "Chấm điểm") { router.ratingCourse = course }
             LinkButton(title: "Bỏ qua") { DoseService(context: modelContext).dismissRating(course) }
         }
     }

@@ -32,8 +32,10 @@ struct AppSettings: Codable {
         (UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) } ?? AppSettings()).clamped()
     }
 
-    func save() {
+    /// `fromSync`: giờ cữ kéo từ server, không đánh dấu cần đẩy lại.
+    func save(fromSync: Bool = false) {
         guard let data = try? JSONEncoder().encode(clamped()) else { return assertionFailure("AppSettings encode failed") }
+        if !fromSync, Self.load().times != times { UserDefaults.standard.set(true, forKey: SyncEngine.slotTimesDirtyKey) }
         UserDefaults.standard.set(data, forKey: Self.key)
     }
 }

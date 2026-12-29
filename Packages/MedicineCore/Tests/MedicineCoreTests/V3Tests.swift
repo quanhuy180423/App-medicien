@@ -41,10 +41,31 @@ private func take(_ m: MedPlan, _ k: DoseKey, at: Date) -> Intake {
     #expect(s.ringTimes(of: key(16, .trua)) == [oct(16, 12, 0), oct(16, 12, 11), oct(16, 12, 21)])
 }
 
+// Trước đây kỳ vọng ba lần reo gốc: sai, vì nút đã hứa nhắc lại lúc hết hoãn thì phải có lần reo đó (T-26).
 @Test func ringChainCapsAfterLateSnooze() {
     let s = snap([med(start: 16, slots: [.trua], total: 30)], snoozes: [key(16, .trua): oct(16, 12, 31)])
-    #expect(s.ringTimes(of: key(16, .trua)) == [oct(16, 12, 0), oct(16, 12, 10), oct(16, 12, 20)])
-    #expect(s.alarmOccurrences(now: oct(16, 12, 21), horizonDays: 1).filter { $0.key == key(16, .trua) }.isEmpty)
+    #expect(s.ringTimes(of: key(16, .trua)) == [oct(16, 12, 0), oct(16, 12, 10), oct(16, 12, 31)])
+    #expect(s.alarmOccurrences(now: oct(16, 12, 21), horizonDays: 1).filter { $0.key == key(16, .trua) }.map(\.fireDate) == [oct(16, 12, 31)])
+}
+
+@Test func secondSnoozeStillRings() {
+    // Hoãn lần hai lúc 12:22 đến 12:32.
+    let s = snap([med(start: 16, slots: [.trua], total: 30)], snoozes: [key(16, .trua): oct(16, 12, 32)])
+    #expect(s.ringTimes(of: key(16, .trua)).last == oct(16, 12, 32))
+    #expect(s.ringNumber(of: key(16, .trua), now: oct(16, 12, 32)) == 3)
+}
+
+@Test func snoozeBeforeMovedSlotTimeIsIgnored() {
+    let m = med(start: 16, slots: [.trua], total: 30)
+    func rings(truaAt hour: Int, _ minute: Int) -> [Date] {
+        var times = SlotTimes.standard
+        times.trua = TimeOfDay(hour: hour, minute: minute)
+        return Snapshot(meds: [m], intakes: [], snoozes: [key(16, .trua): oct(16, 12, 15)], times: times, calendar: vnCal)
+            .ringTimes(of: key(16, .trua))
+    }
+    #expect(rings(truaAt: 15, 0) == [oct(16, 15, 0), oct(16, 15, 10), oct(16, 15, 20)])
+    // Dời tới 12:10, hoãn đến 12:15 còn hiệu lực: vẫn reo đúng giờ cữ mới dù cách mốc hoãn chưa tới một lần nhắc.
+    #expect(rings(truaAt: 12, 10) == [oct(16, 12, 10), oct(16, 12, 15), oct(16, 12, 25)])
 }
 
 @Test func expiredSnoozeKeepsChain() {

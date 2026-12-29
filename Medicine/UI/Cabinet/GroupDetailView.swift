@@ -36,9 +36,14 @@ struct GroupDetailView: View {
 
     var body: some View {
         _ = (meds.count, courses.count, records.count, settingsBlob)
+        // Nhóm bị xoá ở máy khác (đồng bộ về): tự đóng, không đọc gì từ nhóm.
+        return GoneGuard(model: group) { content }
+    }
+
+    private var content: some View {
         let now = Date.now
         let course = group.currentCourse
-        let courseMeds = course?.meds ?? []
+        let courseMeds = course?.liveMeds ?? []
         let service = DoseService(context: modelContext)
         let snap = service.snapshot(meds: courseMeds)
         let lowIDs = Set(service.lowStockMeds(snap, now: now).map(\.id))
@@ -46,6 +51,7 @@ struct GroupDetailView: View {
         let hasIntakes = records.contains { ids.contains($0.medID) }
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                OverlapWarning(group: group, detailed: true)
                 // Chữ cỡ trợ năng: nút "Sửa tên" xuống dưới tên thay vì bị ép cạnh chữ lớn.
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
                 layout {
@@ -70,7 +76,7 @@ struct GroupDetailView: View {
                 }
                 if group.isActive { BigButton(title: "+ Thêm thuốc") { adding = true } }
                 if group.isActive {
-                    BigButton(title: "Hết bệnh") { ending = .cured }
+                    SecondaryButton(title: "Hết bệnh") { ending = .cured }
                     LinkButton(title: "Ngưng thuốc") { ending = .stopped }
                 }
             }
@@ -115,8 +121,14 @@ struct GroupDetailView: View {
     private var startSheet: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 20) {
-                DatePicker("Bắt đầu từ", selection: $newStart, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
-                    .font(.title2.weight(.semibold))
+                AdaptiveRow(alignment: .leading) {
+                    Text("Bắt đầu từ").font(.title2.weight(.semibold)).accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    DatePicker("Bắt đầu từ", selection: $newStart, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                        .labelsHidden()
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2) // xem NewGroupView
+                }
+                .fixedSize(horizontal: false, vertical: true)
                 BigButton(title: "Lưu") {
                     changingStart = false
                     if let course = group.currentCourse,
@@ -138,7 +150,7 @@ struct GroupDetailView: View {
     }
 
     private func confirmText(_ reason: CourseEnd) -> String {
-        reason == .cured ? "Mẹ đã khỏi bệnh, cất nhóm \(group.name) vào Lịch sử?" : "Ngưng uống nhóm \(group.name) và cất vào Lịch sử?"
+        reason == .cured ? "Đã khỏi bệnh, cất nhóm \(group.name) vào Lịch sử?" : "Ngưng uống nhóm \(group.name) và cất vào Lịch sử?"
     }
 
     /// Đóng đợt rồi mở Chấm điểm ở gốc (Chi tiết nhóm tự quay về khi nhóm không còn đang dùng); đợt chưa bắt đầu thì không chấm.

@@ -72,11 +72,18 @@ extension Snapshot {
     fileprivate func ringChain(of key: DoseKey) -> [(date: Date, kind: AlarmOccurrence.Kind)] {
         let cutoff = key.cutoff(times: times, calendar: calendar)
         let step = reminder.interval
-        let until = snoozes[key]
+        let start = key.start(times: times, calendar: calendar)
+        // Mốc hoãn không sau giờ cữ (đã đổi giờ cữ sau khi hoãn) thì không còn nghĩa: bỏ qua.
+        let until = snoozes[key].flatMap { $0 > start ? $0 : nil }
+        // Đang hoãn thì chừa một lượt cho lúc hết hoãn: màn báo đã hứa nhắc lại.
+        // ponytail: chỉ lưu lần hoãn mới nhất nên hoãn muộn nhiều lần với maxRings 4..5 có thể reo ít hơn mức tối đa;
+        // cần đúng hẳn thì lưu lịch sử hoãn.
+        let cap = until == nil ? reminder.maxRings : max(reminder.maxRings - 1, 1)
         var chain: [(date: Date, kind: AlarmOccurrence.Kind)] = []
-        var t = key.start(times: times, calendar: calendar)
+        var t = start
         var i = 0
-        while chain.count < reminder.maxRings, t < cutoff, until.map({ t <= $0.addingTimeInterval(-step) }) ?? true {
+        // Lần reo đúng giờ cữ luôn có, kể cả khi mốc hoãn cách chưa tới một lần nhắc.
+        while chain.count < cap, t < cutoff, i == 0 || until.map({ t <= $0.addingTimeInterval(-step) }) ?? true {
             chain.append((t, i == 0 ? .main : .followUp(i)))
             i += 1
             t = t.addingTimeInterval(step)
@@ -133,6 +140,18 @@ extension Snapshot {
         let present = Set(existing.map(\.id))
         changes.schedule = plan.filter { !present.contains($0.id) }
         return changes
+    }
+
+    /// Báo thức đang reo cần tự mở màn uống: chưa mở cho lần reo này và cữ còn chờ.
+    public func alarmToOpen(existing: [ExistingAlarm], opened: Set<UUID>, now: Date) -> (id: UUID, key: DoseKey)? {
+        for alarm in existing where alarm.isAlerting && !opened.contains(alarm.id) {
+            if let fire = alarm.fireDate,
+               let key = DoseKey.resolve(alarmID: alarm.id, fireDate: fire, times: times, calendar: calendar),
+               status(of: key, now: now) == .due {
+                return (alarm.id, key)
+            }
+        }
+        return nil
     }
 
     public func lowStockNotifyDate(_ med: MedPlan, now: Date, thresholdDays: Int,

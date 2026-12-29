@@ -20,10 +20,13 @@ struct CabinetView: View {
         let service = DoseService(context: modelContext)
         let snap = service.snapshot()
         let lowIDs = Set(service.lowStockMeds(snap, now: now).map(\.id))
-        let active = groups.filter(\.isActive).sorted { $0.currentCourse!.startDate > $1.currentCourse!.startDate }
+        let active = groups.filter { !$0.isGone && $0.isActive }.sorted { $0.currentCourse!.startDate > $1.currentCourse!.startDate }
         return NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 16) {
+                    Text("\(active.count) nhóm thuốc").font(.title3).foregroundStyle(Color.ink2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    SameNameWarnings()
                     if active.isEmpty {
                         VStack(spacing: 20) {
                             Text("Chưa có nhóm thuốc nào").font(.title2).foregroundStyle(Color.ink2)
@@ -41,8 +44,17 @@ struct CabinetView: View {
                 .padding(16)
             }
             .background(Color.bg)
+            #if DEBUG
+            // `-stressSync` (DebugStress): luôn mở lại chi tiết nhóm đầu tiên để thử xoá lúc màn chi tiết đang mở.
+            .task {
+                guard ProcessInfo.processInfo.arguments.contains("-stressSync") else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    if path.isEmpty, let g = groups.first(where: { !$0.isGone && $0.isActive }) { path = [GroupRoute(group: g)] }
+                }
+            }
+            #endif
             .navigationTitle("Tủ thuốc")
-            .navigationSubtitle("\(active.count) nhóm thuốc")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("+ Tạo nhóm mới") { creating = true }.font(.title3.weight(.semibold))
@@ -55,21 +67,27 @@ struct CabinetView: View {
         }
     }
 
+    /// ForEach dựng dòng sau khi `body` đã chạy: nhóm có thể vừa bị xoá (đồng bộ về) nên đọc lại, không dùng `!`.
+    @ViewBuilder
     private func groupCard(_ group: Prescription, snap: Snapshot, now: Date, lowIDs: Set<UUID>) -> some View {
-        let course = group.currentCourse!
-        let covered = course.meds.compactMap { snap.lastCoveredDay($0.plan(calendar: snap.calendar, times: snap.times), now: now) }.max()
+        if !group.isGone, let course = group.currentCourse { groupCard(group, course, snap: snap, now: now, lowIDs: lowIDs) }
+    }
+
+    private func groupCard(_ group: Prescription, _ course: Course, snap: Snapshot, now: Date, lowIDs: Set<UUID>) -> some View {
+        let covered = course.liveMeds.compactMap { snap.lastCoveredDay($0.plan(calendar: snap.calendar, times: snap.times), now: now) }.max()
         return Card {
             Text(group.name).font(.title.weight(.bold))
-            Text("\(course.meds.count) loại thuốc · bắt đầu \(dayText(DayStamp(course.startDate, calendar: snap.calendar)))")
+            Text("\(course.liveMeds.count) loại thuốc · bắt đầu \(dayText(DayStamp(course.startDate, calendar: snap.calendar)))")
                 .font(.title3).foregroundStyle(Color.ink2)
             HStack(spacing: 8) {
-                ForEach(course.meds.prefix(4)) { MedPhoto(data: $0.photo, label: $0.shownName, compact: true).frame(width: 56, height: 56) }
-                if course.meds.count > 4 { Text("+\(course.meds.count - 4)").font(.title3.weight(.bold)).foregroundStyle(Color.ink2) }
+                ForEach(course.liveMeds.prefix(4)) { MedPhoto(data: $0.photo, label: $0.shownName, compact: true).frame(width: 56, height: 56) }
+                if course.liveMeds.count > 4 { Text("+\(course.liveMeds.count - 4)").font(.title3.weight(.bold)).foregroundStyle(Color.ink2) }
             }
             if let covered {
                 Text("Đủ đến ngày \(dayText(covered))").font(.title3.weight(.semibold))
             }
-            if course.meds.contains(where: { lowIDs.contains($0.id) }) {
+            OverlapWarning(group: group)
+            if course.liveMeds.contains(where: { lowIDs.contains($0.id) }) {
                 Label("Có thuốc sắp hết", systemImage: "exclamationmark.triangle.fill")
                     .font(.title3.weight(.bold)).foregroundStyle(Color.lowInk)
                     .padding(14)

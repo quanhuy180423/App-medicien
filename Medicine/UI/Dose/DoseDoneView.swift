@@ -42,7 +42,7 @@ struct DoseDoneView: View {
                 }
                 .padding(16)
             }
-            VStack(spacing: 4) {
+            VStack(spacing: 8) {
                 BigButton(title: "Xong", action: onFinish)
                 LinkButton(title: "Bấm nhầm, chưa uống", action: onUndo)
             }

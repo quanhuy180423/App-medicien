@@ -114,7 +114,7 @@ struct PillCountView: View {
 
     private var chooser: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Mẹ chụp vỉ thuốc để dễ nhận ra thuốc nhé").font(.title2.weight(.semibold))
+            Text("Chụp vỉ thuốc để dễ nhận ra thuốc nhé").font(.title2.weight(.semibold))
             if cameraAvailable {
                 Button { showCamera = true } label: { ChoiceLabel(title: "Chụp ảnh vỉ thuốc", primary: true) }
                     .buttonStyle(.plain)
@@ -174,7 +174,7 @@ struct PillCountView: View {
 
     private var countLabel: String {
         if counting > 0 { return "Đang đếm…" }
-        return detectedTotal > 0 ? "Đếm được \(detectedTotal) viên" : "Không đếm được, mẹ nhập số viên nhé"
+        return detectedTotal > 0 ? "Đếm được \(detectedTotal) viên" : "Không đếm được, hãy nhập số viên"
     }
 
     private var countText: String {
@@ -248,8 +248,11 @@ private struct ChoiceLabel: View {
     var body: some View {
         Text(title).font(.title2.weight(.bold))
             .foregroundStyle(primary ? Color.white : Color.accent)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 24).padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 68)
-            .background(primary ? Color.accent : Color.field, in: Capsule())
+            .background(primary ? Color.accent : Color.field, in: RoundedRectangle(cornerRadius: 34))
+            .outlined(RoundedRectangle(cornerRadius: 34), color: primary ? .clear : .outline)
     }
 }
 
@@ -290,6 +293,10 @@ struct RestockView: View {
     @State private var done = false
 
     var body: some View {
+        GoneGuard(model: med) { content }
+    }
+
+    private var content: some View {
         NavigationStack {
             PillCountView(mode: .restock, draft: $draft, closeTitle: "Huỷ", onClose: { dismiss() }, busy: done) {
                 guard !done else { return }

@@ -1,26 +1,26 @@
 import MedicineCore
+import SwiftData
 import SwiftUI
 
-extension Color {
-    init(hex: UInt) {
-        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+extension View {
+    /// Viền của nút phụ, ô chọn và thẻ chưa chọn.
+    func outlined(_ shape: some InsettableShape, color: Color = .outline, width: CGFloat = 1.5) -> some View {
+        overlay(shape.strokeBorder(color, lineWidth: width))
     }
-    static let bg = Color(hex: 0xF7F1E8)
-    static let ink = Color(hex: 0x241C16)
-    static let ink2 = Color(hex: 0x5E5148)
-    static let accent = Color(hex: 0xB4532A)
-    static let accentPressed = Color(hex: 0x96431F)
-    static let okGreen = Color(hex: 0x2E7D4F)
-    static let okGreenBg = Color(hex: 0xE3F1E7)
-    static let danger = Color(hex: 0x9E2119)
-    static let dangerBg = Color(hex: 0xF9E0DD)
-    /// Nền ô nhập giờ và nút chọn trong Cài đặt.
-    static let field = Color(hex: 0xF1E9DE)
-    static let waitAmber = Color(hex: 0x8A5300)
-    /// Hộp sắp hết thuốc trong Tủ thuốc.
-    static let lowBg = Color(hex: 0xFBEBCF)
-    static let lowInk = Color(hex: 0x7A4A00)
-    static let divider = Color(hex: 0xEDE4D8)
+
+    /// Ô chọn một trong nhiều. Đang chọn: nền trắng, viền nhấn dày, dấu tích ở góc (không chiếm chỗ của chữ);
+    /// không tô đặc để khỏi lẫn với nút chính (AC-134).
+    func chip(on: Bool, ink: Color, in shape: some InsettableShape = Capsule()) -> some View {
+        foregroundStyle(on ? Color.accent : ink)
+            .background(on ? Color.white : Color.field, in: shape)
+            .outlined(shape, color: on ? .accent : .outline, width: on ? 3 : 1.5)
+            .overlay(alignment: .topTrailing) {
+                if on {
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(.white, Color.accent).offset(x: 2, y: -6).accessibilityHidden(true)
+                }
+            }
+    }
 }
 
 private struct PressedAccentStyle: ButtonStyle {
@@ -28,7 +28,7 @@ private struct PressedAccentStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(configuration.isPressed ? Color.accentPressed : Color.accent, in: Capsule())
+            .background(configuration.isPressed ? Color.accentPressed : Color.accent, in: RoundedRectangle(cornerRadius: 34))
             .opacity(isEnabled ? 1 : 0.4)
     }
 }
@@ -52,6 +52,9 @@ struct BigButton: View {
             }
             .font(.title2.weight(.bold))
             .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            // Chữ cỡ lớn xuống dòng vẫn nằm trong viên nút.
+            .padding(.horizontal, 24).padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 68)
         }
         .buttonStyle(PressedAccentStyle())
@@ -73,20 +76,59 @@ struct LinkButton: View {
     }
 }
 
-/// Hàng nút capsule cao ≥ 56pt, chọn một trong vài giá trị; nút đang chọn tô màu nhấn.
+/// Nút phụ: nền `field` bo góc 34 có viền, cao 68.
+struct SecondaryButton: View {
+    let title: String
+    var color = Color.ink
+    var icon: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let icon { Image(systemName: icon) }
+                Text(title)
+            }
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(color)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 68)
+                .background(Color.field, in: RoundedRectangle(cornerRadius: 34))
+                .outlined(RoundedRectangle(cornerRadius: 34))
+                .contentShape(RoundedRectangle(cornerRadius: 34))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Hàng ngang; chữ cỡ trợ năng thì xếp dọc để nút không bị cắt chữ.
+struct AdaptiveRow<Content: View>: View {
+    var alignment = HorizontalAlignment.center
+    var spacing: CGFloat = 8
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: alignment, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: spacing))
+        layout { content() }
+    }
+}
+
+/// Hàng nút capsule cao ≥ 56pt, chọn một trong vài giá trị; nút đang chọn có viền nhấn dày và dấu tích.
 struct CapsuleChoice<T: Equatable>: View {
     let options: [(String, T)]
     @Binding var selection: T
 
     var body: some View {
-        HStack(spacing: 8) {
+        AdaptiveRow {
             ForEach(options, id: \.0) { title, tag in
                 let selected = selection == tag
                 Button { selection = tag } label: {
                     Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8)
-                        .foregroundStyle(selected ? Color.white : Color.accent)
                         .frame(maxWidth: .infinity, minHeight: 56)
-                        .background(selected ? Color.accent : Color.field, in: Capsule())
+                        .chip(on: selected, ink: .accent)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -96,14 +138,27 @@ struct CapsuleChoice<T: Equatable>: View {
     }
 }
 
+/// Màn giữ một model qua lần xoá (máy khác xoá, đồng bộ về): model đã xoá thì không chạy `content`
+/// (đọc thuộc tính của nó sẽ văng app) mà hiện nền trống và tự đóng màn.
+struct GoneGuard<Content: View>: View {
+    let model: any PersistentModel
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if model.isGone { Color.bg.onAppear { dismiss() } } else { content() }
+    }
+}
+
 struct Card<Content: View>: View {
+    var tint: Color = .white
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: RoundedRectangle(cornerRadius: 24))
+            .background(tint, in: RoundedRectangle(cornerRadius: 24))
     }
 }
 
@@ -112,10 +167,8 @@ struct MedPhoto: View {
     let data: Data?
     let label: String
     var radius: CGFloat = 18
-    /// Ô nhỏ (hàng ảnh trên thẻ nhóm): chỉ biểu tượng, nhãn đọc bằng VoiceOver.
+    /// Ô nhỏ (hàng ảnh trên thẻ nhóm, ô cạnh tên thuốc): chỉ biểu tượng, nhãn đọc bằng VoiceOver.
     var compact = false
-
-    private static let tints = [0xD9C7E8, 0xF3D9B1, 0xC9E2D3, 0xC8D8EC].map { Color(hex: UInt($0)) }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius)
@@ -124,17 +177,19 @@ struct MedPhoto: View {
                 .clipShape(shape)
                 .accessibilityLabel(label)
         } else {
-            let tint = Self.tints[label.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.tints.count]
+            let tint = Color.photoTints[label.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Color.photoTints.count]
             shape.fill(tint.gradient)
                 .overlay {
                     if compact {
                         Image(systemName: "pills.fill").font(.title3).foregroundStyle(Color.ink.opacity(0.55)).accessibilityLabel(label)
                     } else {
                         VStack(spacing: 6) {
-                            Image(systemName: "pills.fill").font(.largeTitle)
-                            Text(label).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                            Image(systemName: "pills.fill").font(.largeTitle).foregroundStyle(Color.ink.opacity(0.55))
+                            // Ô ảnh cao cố định: chữ cỡ lớn thì thu lại thay vì bị cắt (AC-138).
+                            // Chữ `ink` đậm: ở Hôm nay đây là chỗ duy nhất ghi tên thuốc (AC-133).
+                            Text(label).font(.title3.weight(.semibold)).multilineTextAlignment(.center).minimumScaleFactor(0.4)
+                                .foregroundStyle(Color.ink)
                         }
-                        .foregroundStyle(Color.ink.opacity(0.55))
                         .padding(8)
                     }
                 }

@@ -17,6 +17,10 @@ struct RatingSheet: View {
     }
 
     var body: some View {
+        GoneGuard(model: course) { content }
+    }
+
+    private var content: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -29,7 +33,7 @@ struct RatingSheet: View {
                         }
                     }
                     Text("Ghi chú (không bắt buộc)").font(.title3.weight(.semibold)).foregroundStyle(Color.ink2)
-                    TextField("Mẹ viết ghi chú ở đây", text: $note, axis: .vertical)
+                    TextField("Viết ghi chú ở đây", text: $note, axis: .vertical)
                         .lineLimit(3...6)
                         .font(.title3)
                         .padding(14)
@@ -54,9 +58,8 @@ struct RatingSheet: View {
         return Button { score = n } label: {
             Text("\(n)")
                 .font(.title2.weight(.bold))
-                .foregroundStyle(selected ? Color.white : Color.accent)
                 .frame(maxWidth: .infinity, minHeight: 56)
-                .background(selected ? Color.accent : Color.field, in: RoundedRectangle(cornerRadius: 16))
+                .chip(on: selected, ink: .accent, in: RoundedRectangle(cornerRadius: 16))
                 .contentShape(Rectangle())
         }
         .accessibilityLabel("\(n) điểm")

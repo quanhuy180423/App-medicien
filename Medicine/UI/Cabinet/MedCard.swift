@@ -10,13 +10,17 @@ struct MedCard: View {
     let onRestock: () -> Void
 
     var body: some View {
+        // Thuốc vừa bị xoá: bỏ qua, đọc `slotDoses` của nó sẽ văng app.
+        if med.isGone { EmptyView() } else { card }
+    }
+
+    private var card: some View {
         let plan = med.plan(calendar: snap.calendar, times: snap.times)
         let left = snap.remaining(plan)
-        let days = snap.daysCovered(plan, now: now)
         return Card {
             NavigationLink { MedicationDetailView(med: med) } label: {
-                HStack(spacing: 14) {
-                    MedPhoto(data: med.photo, label: med.shownName).frame(width: 84, height: 84)
+                AdaptiveRow(alignment: .leading, spacing: 14) {
+                    MedPhoto(data: med.photo, label: med.shownName, compact: true).frame(width: 84, height: 84)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(med.shownName).font(.title2.weight(.bold))
                         Text(med.scheduleText).font(.title3).foregroundStyle(Color.ink2)
@@ -27,15 +31,17 @@ struct MedCard: View {
                     }
                     Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             if low {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label(days == 0 ? "Đã hết thuốc" : "Còn \(left) viên, đủ khoảng \(days) ngày",
+                    // Ghi ngày, không ghi số ngày: `daysCovered` tính cả hôm nay nên uống xong cữ cuối ngày sẽ dư một ngày.
+                    Label(snap.lastCoveredDay(plan, now: now).map { "Còn \(left) viên, đủ đến ngày \(dayText($0))" } ?? "Đã hết thuốc",
                           systemImage: "exclamationmark.triangle.fill")
                         .font(.title3.weight(.bold)).foregroundStyle(Color.lowInk)
-                    BigButton(title: "Đã mua thêm", action: onRestock)
+                    SecondaryButton(title: "Đã mua thêm", action: onRestock)
                 }
                 .padding(14)
                 .background(Color.lowBg, in: RoundedRectangle(cornerRadius: 18))

@@ -12,8 +12,13 @@ struct PastGroupDetailView: View {
 
     var body: some View {
         _ = courses.count
+        // Nhóm bị xoá ở máy khác (đồng bộ về): tự đóng, không đọc gì từ nhóm.
+        return GoneGuard(model: group) { content }
+    }
+
+    private var content: some View {
         // Đợt đang mở trước, rồi kết thúc muộn nhất; không theo ngày bắt đầu (xem `currentCourse`).
-        let ordered = group.courses.sorted {
+        let ordered = group.liveCourses.sorted {
             $0.isOpen != $1.isOpen ? $0.isOpen : ($0.endDate ?? .distantPast) > ($1.endDate ?? .distantPast)
         }
         return ScrollView {
@@ -23,10 +28,10 @@ struct PastGroupDetailView: View {
                 ForEach(ordered) { courseCard($0) }
                 if let latest = ordered.first {
                     Text("Thuốc lần trước").font(.title2.weight(.bold)).padding(.top, 8)
-                    ForEach(latest.meds) { med in
+                    ForEach(latest.liveMeds) { med in
                         Card {
-                            HStack(spacing: 14) {
-                                MedPhoto(data: med.photo, label: med.shownName).frame(width: 84, height: 84)
+                            AdaptiveRow(alignment: .leading, spacing: 14) {
+                                MedPhoto(data: med.photo, label: med.shownName, compact: true).frame(width: 84, height: 84)
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text(med.shownName).font(.title2.weight(.bold))
                                     Text(med.scheduleText).font(.title3).foregroundStyle(Color.ink2)

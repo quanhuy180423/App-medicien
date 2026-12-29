@@ -13,8 +13,10 @@ struct StepSquare: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.title2.weight(.bold))
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1) // ô cố định, lớn hơn thì dấu chạm viền
                 .frame(width: size.width, height: size.height)
                 .background(Color.field, in: RoundedRectangle(cornerRadius: 16))
+                .outlined(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -32,7 +34,7 @@ struct SlotDosePicker: View {
         VStack(spacing: 12) {
             ForEach(Slot.allCases, id: \.self) { slot in
                 let n = doses[slot]
-                HStack(spacing: 12) {
+                AdaptiveRow(alignment: .leading, spacing: 12) {
                     Button { doses[slot] = n == nil ? 1 : nil } label: {
                         HStack(spacing: 12) {
                             Image(systemName: n == nil ? "square" : "checkmark.square.fill")
@@ -48,14 +50,16 @@ struct SlotDosePicker: View {
                     .accessibilityAddTraits(n == nil ? [] : .isSelected)
                     Spacer(minLength: 0)
                     if let n {
-                        StepSquare(icon: "minus", label: "Bớt một viên cữ \(slot.title.lowercased())",
-                                   size: CGSize(width: 48, height: 48), enabled: n > 1) { doses[slot] = n - 1 }
-                        Text("\(n) viên").font(.title3.weight(.bold)).frame(minWidth: 64)
-                        StepSquare(icon: "plus", label: "Thêm một viên cữ \(slot.title.lowercased())",
-                                   size: CGSize(width: 48, height: 48), enabled: n < 6) { doses[slot] = n + 1 }
+                        HStack(spacing: 12) {
+                            StepSquare(icon: "minus", label: "Bớt một viên cữ \(slot.title.lowercased())",
+                                       size: CGSize(width: 48, height: 48), enabled: n > 1) { doses[slot] = n - 1 }
+                            Text("\(n) viên").font(.title3.weight(.bold)).frame(minWidth: 64)
+                            StepSquare(icon: "plus", label: "Thêm một viên cữ \(slot.title.lowercased())",
+                                       size: CGSize(width: 48, height: 48), enabled: n < 6) { doses[slot] = n + 1 }
+                        }
                     }
                 }
-                .frame(minHeight: 56)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             }
         }
     }

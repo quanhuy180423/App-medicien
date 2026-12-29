@@ -12,6 +12,7 @@ struct HistoryView: View {
     @Query private var courses: [Course]
     @AppStorage("appSettings") private var settingsBlob: Data?
     @State private var showGroups = false
+    @State private var showReport = false
 
     var body: some View {
         NavigationStack {
@@ -28,6 +29,7 @@ struct HistoryView: View {
             .navigationTitle("Lịch sử")
             .navigationBarTitleDisplayMode(showGroups ? .inline : .automatic)
             .navigationDestination(for: Prescription.self) { PastGroupDetailView(group: $0) }
+            .sheet(isPresented: $showReport) { ReportSheet() }
         }
     }
 
@@ -36,25 +38,26 @@ struct HistoryView: View {
         // Mọi thuốc, kể cả của nhóm đã kết thúc, để các ngày cũ vẫn hiện đủ.
         let snap = DoseService(context: modelContext).allMedsSnapshot()
         let today = DayStamp(now, calendar: snap.calendar)
-        let first = meds.map { DayStamp($0.startDate, calendar: snap.calendar) }.min()
+        let first = meds.filter { !$0.isGone }.map { DayStamp($0.startDate, calendar: snap.calendar) }.min()
         let days = (0..<14).map { today.adding(days: -$0, calendar: snap.calendar) }.filter { d in first.map { d >= $0 } ?? false }
         let summary = snap.adherence(days: 7, now: now)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Text("7 ngày qua: uống đủ \(summary.taken) trên \(summary.total) cữ").font(.title3).foregroundStyle(Color.ink2)
+                SecondaryButton(title: "Báo cáo cho bác sĩ", icon: "doc.text") { showReport = true }
                 ForEach(Array(days.enumerated()), id: \.element) { back, day in
                     let keys = snap.keys(on: day, now: now)
                     if !keys.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(label(day, back: back, calendar: snap.calendar))
                                 .font(.title3.weight(.semibold)).foregroundStyle(Color.ink2).padding(.leading, 8)
-                            DoseTable(snap: snap, keys: keys, now: now, meds: meds, showLate: true)
+                            DoseTable(snap: snap, keys: keys, now: now, meds: meds, showLate: true, showDuplicates: true)
                         }
                     }
                 }
             }
             .padding(16)
         }
-        .navigationSubtitle("7 ngày qua: uống đủ \(summary.taken) trên \(summary.total) cữ")
     }
 
     /// "Hôm nay, 15 tháng 10", "Hôm qua, 14 tháng 10", "Thứ Ba, 13 tháng 10".

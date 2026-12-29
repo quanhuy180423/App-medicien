@@ -25,6 +25,8 @@ struct NewGroupView: View {
                     Text("Bắt đầu từ").font(.title2.weight(.semibold))
                     DatePicker("Bắt đầu từ", selection: $start, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                         .labelsHidden()
+                        // Ô ngày của hệ thống không xuống dòng: lớn hơn nữa thì rộng quá màn và đẩy tràn cả trang.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     BigButton(title: "Tạo nhóm", action: create).disabled(trimmed.isEmpty || created)
                 }
                 .padding(16)

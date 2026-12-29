@@ -1,6 +1,7 @@
 import Foundation
 import MedicineCore
 import SwiftData
+import WidgetKit
 
 @MainActor
 final class DoseService {
@@ -50,14 +51,14 @@ final class DoseService {
         do { snap = try loadSnapshot() } catch { return Self.report("confirm fetch failed", error) }
         for id in snap.medIDsToRecord(unique, at: key) {
             guard let plan = snap.meds.first(where: { $0.id == id }) else { continue }
-            context.insert(IntakeRecord(medID: id, key: key, takenAt: at, pills: plan.pills(at: key.slot)))
+            context.insert(IntakeRecord(medID: id, key: key, takenAt: at, pills: snap.pills(plan, at: key)))
         }
         deleteSnoozes(key)
         deleteSkips(key) // bỏ qua cũ không còn đúng khi đã uống
         didChange()
     }
 
-    /// Xoá ghi nhận của cả cữ; có `medIDs` thì chỉ xoá ghi nhận của các thuốc đó.
+    /// Xoá ghi nhận của cả cữ (chỉ bản do máy này tạo nếu thuốc có cả bản từ đồng bộ); có `medIDs` thì chỉ xoá ghi nhận của các thuốc đó.
     /// Đợt tự đóng vì cữ vừa xoá mà nay còn cữ phải uống thì mở lại; đợt kết thúc bằng tay không bao giờ mở lại.
     func undo(_ key: DoseKey, medIDs: [UUID]? = nil, now: Date = .now) {
         let (day, slot) = (key.day.id, key.slot.rawValue)
@@ -66,8 +67,17 @@ final class DoseService {
             let ids = Set(medIDs)
             descriptor = FetchDescriptor<IntakeRecord>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot && ids.contains($0.medID) })
         }
-        let removed: [IntakeRecord]
+        var removed: [IntakeRecord]
         do { removed = try context.fetch(descriptor) } catch { return Self.report("undo fetch failed", error) }
+        // Cữ không chọn thuốc: không xoá bản ghi liều của thuốc đã xoá (máy khác xoá thuốc), chúng không hiện ở đâu để mẹ bấm nhầm.
+        if medIDs == nil {
+            let live = Set(((try? context.fetch(FetchDescriptor<Medication>())) ?? []).map(\.id))
+            removed = removed.filter { live.contains($0.medID) }
+        }
+        // Mỗi thuốc: có bản của máy này thì chỉ xoá các bản đó (bản máy khác giữ, để máy kia không mất dữ liệu);
+        // chỉ có bản từ máy khác thì vẫn xoá để người dùng không bị kẹt.
+        let hasLocal = Set(removed.filter { $0.fromSync != true }.map(\.medID))
+        removed = removed.filter { $0.fromSync != true || !hasLocal.contains($0.medID) }
         let affected = Set(removed.map(\.medID))
         removed.forEach(context.delete)
         do { try context.save() } catch { Self.report("undo save failed", error) }
@@ -83,9 +93,9 @@ final class DoseService {
         // Nhóm đã có đợt mở khác ("Dùng lại") thì không mở thêm: hai đợt mở là uống hai lần.
         for course in Set(meds.compactMap(\.course)) where course.autoClosed && !course.isOpen && course.group?.isActive != true {
             // Xét như đợt còn mở: bỏ cữ kết thúc mà `endDate` đặt cho từng thuốc.
-            guard var snap = try? loadSnapshot(meds: course.meds) else { continue }
+            guard var snap = try? loadSnapshot(meds: course.liveMeds) else { continue }
             snap.meds = snap.meds.map { var plan = $0; plan.endKey = nil; return plan }
-            guard !snap.isFinished(Set(course.meds.map(\.id)), now: now) else { continue }
+            guard !snap.isFinished(Set(course.liveMeds.map(\.id)), now: now) else { continue }
             course.endDate = nil
             course.endReasonRaw = nil
             course.autoClosed = false
@@ -175,7 +185,7 @@ final class DoseService {
 
     /// Chỉ đổi được khi đợt chưa có lần uống nào (đọc lỗi cũng coi là đã có).
     func setStart(_ course: Course, to day: Date, now: Date = .now) -> Bool {
-        let ids = Set(course.meds.map(\.id))
+        let ids = Set(course.liveMeds.map(\.id))
         let taken: Int
         do { taken = try context.fetchCount(FetchDescriptor<IntakeRecord>(predicate: #Predicate { ids.contains($0.medID) })) } catch {
             Self.report("setStart count failed", error)
@@ -184,8 +194,8 @@ final class DoseService {
         guard taken == 0 else { return false }
         let start = Self.startDate(day, now: now)
         course.startDate = start
-        course.meds.forEach { $0.startDate = start }
-        if course.group?.courses.count == 1 { course.group?.startDate = start }
+        course.liveMeds.forEach { $0.startDate = start }
+        if course.group?.liveCourses.count == 1 { course.group?.startDate = start }
         didChange()
         return true
     }
@@ -227,8 +237,8 @@ final class DoseService {
         } catch { Self.report("closeFinishedCourses fetch failed", error); return false }
         var closed = false
         // Nhóm vừa tạo chưa có thuốc thì chưa xong.
-        for course in courses where !course.meds.isEmpty {
-            let ids = Set(course.meds.map(\.id))
+        for course in courses where !course.liveMeds.isEmpty {
+            let ids = Set(course.liveMeds.map(\.id))
             guard snap.isFinished(ids, now: now) else { continue }
             let last = snap.intakes.filter { ids.contains($0.medID) }.map(\.key).max()
             guard close(course, reason: .cured, at: last?.start(times: snap.times, calendar: snap.calendar) ?? now) else { continue }
@@ -243,12 +253,12 @@ final class DoseService {
     /// Nhóm đang dùng thì không mở thêm đợt: trả lại đợt đang mở để không bao giờ có hai đợt mở.
     func reuse(_ group: Prescription, doses: Int, perDay: Int, now: Date = .now) -> Course {
         precondition(doses >= 1, "doses must be >= 1")
-        if let open = group.courses.first(where: \.isOpen) {
+        if let open = group.liveCourses.first(where: \.isOpen) {
             Self.report("reuse of an active group", group.name)
             return open
         }
         let slots = ReuseMath.slots(perDay: perDay)
-        let previous = group.currentCourse?.meds ?? []
+        let previous = group.currentCourse?.liveMeds ?? []
         let course = Course(startDate: now, plannedDoses: doses)
         context.insert(course)
         course.group = group
@@ -297,6 +307,8 @@ final class DoseService {
     func didChange() {
         do { try context.save() } catch { Self.report("save failed", error) }
         Task { await refreshReminders() }
+        // Ghi cục bộ trước; đẩy là nỗ lực tốt nhất, không chặn và không cần mạng hay đăng nhập.
+        SyncEngine.shared.requestSync()
     }
 
     /// Đọc lỗi thì không đụng tới báo thức: kế hoạch từ dữ liệu thiếu sẽ huỷ nhầm báo thức thật.
@@ -309,10 +321,26 @@ final class DoseService {
             meds = try context.fetch(FetchDescriptor<Medication>())
             snap = try loadSnapshot()
         } catch { return Self.report("refresh fetch failed", error) }
+        // Trước mọi `await`: intent trên báo thức có thể bị treo app ngay sau khi trả về.
+        updateWidget(snap, allMeds: meds)
         let names = Dictionary(meds.map { ($0.id, $0.shownName) }, uniquingKeysWith: { a, _ in a })
         await AlarmScheduler.refresh(snap)
         await LowStockNotifier.refresh(snapshot: snap, thresholdDays: AppSettings.load().lowStockDays, names: names,
                                        excluding: refillFreeMedIDs())
+    }
+
+    /// Mọi đường ghi (app, intent, đồng bộ, Cài đặt, mở app) đều qua `refreshReminders` nên chỉ cần ghi ảnh chụp ở đây.
+    private func updateWidget(_ snap: Snapshot, allMeds: [Medication]) {
+        guard let url = WidgetData.fileURL else { return Self.log("widget", "no app group container") }
+        do {
+            // Chưa lưu được thì giữ ảnh cũ: widget không được ghi "Đã uống" cho liều chưa nằm trong kho.
+            if context.hasChanges { try context.save() }
+            var full = snap
+            full.intakes = try loadSnapshot(meds: allMeds).intakes
+            try WidgetData(full, startDates: Dictionary(allMeds.map { ($0.id, $0.startDate) }, uniquingKeysWith: { a, _ in a }), now: .now)
+                .write(to: url)
+        } catch { Self.log("widget write failed", error) }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func deleteSnoozes(_ key: DoseKey) {
@@ -336,15 +364,15 @@ final class DoseService {
         assertionFailure("DoseService \(what): \(error)")
     }
 
+    /// Lỗi đã lường trước (mạng, dữ liệu lạ từ server): chỉ ghi log ở Debug, không dừng app như `report`.
+    static func log(_ what: String, _ detail: Any) {
+        #if DEBUG
+        print("Sync \(what): \(detail)")
+        #endif
+    }
+
     static func key(dayID: String, slotRaw: String) -> DoseKey? {
         guard let day = DayStamp(id: dayID), let slot = Slot(rawValue: slotRaw) else { return nil }
         return DoseKey(day: day, slot: slot)
-    }
-}
-
-extension Snapshot {
-    /// Thuốc còn đủ không quá `days` ngày, trừ `excluding`.
-    func lowStockMeds(days: Int, now: Date, excluding: Set<UUID>) -> [MedPlan] {
-        meds.filter { !excluding.contains($0.id) && daysCovered($0, now: now) <= days }
     }
 }

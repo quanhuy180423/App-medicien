@@ -14,10 +14,14 @@ struct ReuseSheet: View {
     @State private var perDay = 2
     @State private var started = false
 
-    private var previous: [Medication] { group.currentCourse?.meds ?? [] }
+    private var previous: [Medication] { group.currentCourse?.liveMeds ?? [] }
     private var total: Int { byDays ? ReuseMath.doses(days: days, perDay: perDay) : doses }
 
     var body: some View {
+        GoneGuard(model: group) { content }
+    }
+
+    private var content: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {

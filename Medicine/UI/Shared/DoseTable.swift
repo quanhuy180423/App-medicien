@@ -10,6 +10,8 @@ struct DoseTable: View {
     let meds: [Medication]
     /// Lịch sử: cữ uống đủ mà có thuốc uống trễ đọc "Uống trễ H:mm".
     var showLate = false
+    /// Lịch sử: cữ có thuốc bị ghi uống từ hai lần (AC-36) liệt kê đủ giờ, vì dòng cữ chỉ hiện giờ muộn nhất.
+    var showDuplicates = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -22,6 +24,15 @@ struct DoseTable: View {
                         late: showLate && intakes.contains(where: snap.isLate),
                         open: now < key.cutoff(times: snap.times, calendar: snap.calendar),
                         taken: meds.filter { takenIDs.contains($0.id) }.map { (id: $0.id, name: $0.shownName) })
+                if showDuplicates {
+                    ForEach(DuplicateDose.find(intakes), id: \.id) { dose in
+                        let name = meds.first { $0.id == dose.medID }?.shownName ?? "Thuốc"
+                        Label("\(name): đã ghi uống \(dose.clockText(calendar: snap.calendar))", systemImage: "exclamationmark.triangle.fill")
+                            .font(.title3.weight(.semibold)).foregroundStyle(Color.danger)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16).padding(.bottom, 12)
+                    }
+                }
             }
         }
         .background(.white, in: RoundedRectangle(cornerRadius: 20))
@@ -43,11 +54,12 @@ private struct DoseRow: View {
     @State private var asking = false
 
     var body: some View {
-        let row = HStack {
+        let row = AdaptiveRow(alignment: .leading) {
             Text(key.slot.title).font(.title2.weight(.semibold))
-            Spacer()
+            Spacer(minLength: 0)
             if let status { StatusLabel(status: status, slot: key.slot, short: true, retrying: retrying, late: late) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .contentShape(Rectangle())
         switch status {

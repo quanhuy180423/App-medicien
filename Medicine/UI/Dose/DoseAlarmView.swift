@@ -8,6 +8,7 @@ struct DoseAlarmView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(AppRouter.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
     // Các @Query này làm view dựng lại khi dữ liệu đổi; `snapshot` đọc lại từ context.
     @Query private var meds: [Medication]
     @Query private var records: [IntakeRecord]
@@ -24,21 +25,27 @@ struct DoseAlarmView: View {
                 TimelineView(.everyMinute) { alarm(now: $0.date) }
             }
         }
+        // Nền che vùng thanh trạng thái để nội dung cuộn không chạy xuống dưới giờ và pin.
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Color.bg) }
         .foregroundStyle(Color.ink)
         .background(Color.bg.ignoresSafeArea())
         .preferredColorScheme(.light)
         .onAppear(perform: resetTicks)
+        // Rung một lần khi ghi uống xong; hoàn tác (done về nil) thì không rung.
+        .sensoryFeedback(trigger: done?.at) { _, at in at == nil ? nil : .success }
     }
 
     private var service: DoseService { DoseService(context: modelContext) }
 
     /// Thuốc của cữ chưa được ghi nhận.
-    private var pending: [(plan: MedPlan, med: Medication)] {
+    private var pending: [(plan: MedPlan, med: Medication, pills: Int)] {
         _ = records.count
         let snap = service.snapshot()
-        return snap.scheduledMeds(at: key, now: .now)
+        let items: [(plan: MedPlan, med: Medication, pills: Int)] = snap.scheduledMeds(at: key, now: .now)
             .filter { p in !snap.intakes.contains { $0.medID == p.id && $0.key == key } }
-            .compactMap { p in meds.first { $0.id == p.id }.map { (p, $0) } }
+            .compactMap { p in meds.first { $0.id == p.id }.map { (p, $0, snap.pills(p, at: key)) } }
+        // Thuốc "Mới uống lúc" lên đầu để thấy ngay. `warnings` không đổi khi bấm chọn nên thẻ không nhảy chỗ.
+        return items.filter { warnings[$0.plan.id] != nil } + items.filter { warnings[$0.plan.id] == nil }
     }
 
     /// Từ lần nhắc thứ 2 trở đi hiện biến thể "Reo lại": cùng logic chọn và xác nhận, chỉ khác bố cục.
@@ -58,8 +65,8 @@ struct DoseAlarmView: View {
                     Label("Đã trễ \(late) phút", systemImage: "clock.fill")
                         .font(.title2.weight(.bold)).foregroundStyle(Color.danger)
                         .padding(.horizontal, 16).padding(.vertical, 8)
-                        .background(Color.dangerBg, in: Capsule())
-                    Text("Mẹ chưa uống thuốc cữ \(key.slot.title.lowercased())")
+                        .background(Color.dangerBg, in: RoundedRectangle(cornerRadius: 28))
+                    Text("Chưa uống thuốc cữ \(key.slot.title.lowercased())")
                         .font(.largeTitle.weight(.bold)).multilineTextAlignment(.center)
                     Text("Nhắc lần \(ring) trên \(snap.reminder.maxRings)").font(.title2).foregroundStyle(Color.ink2)
                     if last { Text("Đây là lần nhắc cuối.").font(.title2.weight(.bold)).foregroundStyle(Color.danger) }
@@ -72,24 +79,25 @@ struct DoseAlarmView: View {
                 if pending.isEmpty {
                     Text("Cữ này đã uống xong").font(.title2.weight(.bold)).foregroundStyle(Color.okGreen).padding(.top, 24)
                 }
-                if reRing {
+                // Chữ cỡ trợ năng: hai cột không đủ chỗ, dùng một cột như bố cục thường.
+                if reRing && !typeSize.isAccessibilitySize {
                     // Grid (không phải LazyVGrid) để hai thẻ cùng hàng cao bằng nhau, xếp từ trên xuống.
                     Grid(horizontalSpacing: 12, verticalSpacing: 12) {
                         ForEach(Array(stride(from: 0, to: pending.count, by: 2)), id: \.self) { i in
                             GridRow(alignment: .top) {
-                                card(pending[i].med, plan: pending[i].plan, grid: true)
-                                if i + 1 < pending.count { card(pending[i + 1].med, plan: pending[i + 1].plan, grid: true) } else { Color.clear }
+                                card(pending[i].med, plan: pending[i].plan, pills: pending[i].pills, grid: true)
+                                if i + 1 < pending.count { card(pending[i + 1].med, plan: pending[i + 1].plan, pills: pending[i + 1].pills, grid: true) } else { Color.clear }
                             }
                         }
                     }
                 } else {
-                    ForEach(pending, id: \.plan.id) { card($0.med, plan: $0.plan, grid: false) }
+                    ForEach(pending, id: \.plan.id) { card($0.med, plan: $0.plan, pills: $0.pills, grid: false) }
                 }
             }
             .padding(16)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 4) {
+            VStack(spacing: 8) {
                 if !pending.isEmpty {
                     BigButton(title: chosen.count == pending.count ? "Đã uống cả \(pending.count) loại" : "Đã uống \(chosen.count) loại đã chọn") {
                         confirm(chosen.map(\.plan.id))
@@ -107,37 +115,52 @@ struct DoseAlarmView: View {
             }
             .padding(.horizontal, 16).padding(.top, 8)
             .background(Color.bg)
+            // Nút đáy cố định: chặn ở cỡ này để không che mất thẻ thuốc và cảnh báo (AC-138).
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
     }
 
-    private func card(_ med: Medication, plan: MedPlan, grid: Bool) -> some View {
+    private func card(_ med: Medication, plan: MedPlan, pills: Int, grid: Bool) -> some View {
         let on = ticked.contains(plan.id)
         let tick = Image(systemName: on ? "checkmark.circle.fill" : "circle")
-            .font(.largeTitle).foregroundStyle(on ? Color.okGreen : Color.ink2)
+            .font(.largeTitle).foregroundStyle(on ? Color.okGreen : Color.outline)
+            .accessibilityHidden(true)
         let info = VStack(alignment: .leading, spacing: 4) {
             Text(med.shownName).font(grid ? .title2.weight(.bold) : .title.weight(.bold))
-            Text("\(plan.pills(at: key.slot)) viên").font(grid ? .title3 : .title2).foregroundStyle(Color.ink2)
             if let last = warnings[plan.id] {
                 Label("Mới uống lúc \(hmm(last))", systemImage: "exclamationmark.triangle.fill")
-                    .font(.title3.weight(.bold)).foregroundStyle(Color.waitAmber)
+                    .font(.title3.weight(.bold)).foregroundStyle(Color.danger)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.dangerBg, in: RoundedRectangle(cornerRadius: 12))
             }
+            Text("\(pills) viên").font(grid ? .title3 : .title2).foregroundStyle(Color.ink2)
+            // VoiceOver đã đọc trạng thái qua `accessibilityValue`.
+            Text(on ? "Sẽ ghi đã uống" : "Chưa chọn")
+                .font(.title3.weight(.semibold)).foregroundStyle(on ? Color.okGreen : Color.ink2)
+                .accessibilityHidden(true)
         }
         return Button {
             if on { ticked.remove(plan.id) } else { ticked.insert(plan.id) }
         } label: {
             Card {
+                // Chỉ ảnh được mờ khi chưa chọn; tên, số viên và cảnh báo luôn rõ (AC-136).
                 MedPhoto(data: med.photo, label: med.shownName).frame(height: grid ? 150 : 170)
+                    .opacity(on ? 1 : 0.5)
                     .overlay(alignment: .topTrailing) {
                         if grid { tick.padding(4).background(.white, in: Circle()).padding(6) }
                     }
                 if grid {
                     info
+                } else if typeSize.isAccessibilitySize {
+                    tick
+                    info
                 } else {
                     HStack { info; Spacer(); tick }
                 }
             }
+            .outlined(RoundedRectangle(cornerRadius: 24), color: on ? .okGreen : .outline, width: on ? 3 : 1.5)
             .frame(maxHeight: grid ? .infinity : nil, alignment: .top)
-            .opacity(on ? 1 : 0.4)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -157,7 +180,7 @@ struct DoseAlarmView: View {
         guard !items.isEmpty else { return }
         service.confirm(key, medIDs: items.map(\.plan.id), at: now)
         done = .init(key: key, at: now, medIDs: items.map(\.plan.id),
-                     items: items.map { "\($0.med.shownName) \($0.plan.pills(at: key.slot)) viên" })
+                     items: items.map { "\($0.med.shownName) \($0.pills) viên" })
     }
 
     private func undo() {

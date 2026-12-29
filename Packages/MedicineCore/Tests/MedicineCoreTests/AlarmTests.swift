@@ -135,3 +135,27 @@ private let ringing = ExistingAlarm(id: key(16, .sang).alarmID(.main, fireDate: 
     #expect(c.stop.isEmpty)
     #expect(c.schedule == Array(plan.dropFirst()))
 }
+
+/// AC-37, AC-50: bản "Đã uống" kéo từ máy khác thắng bản hoãn/bỏ qua của cữ; báo thức cữ đó không còn được đặt.
+@Test func intakeFromOtherDeviceWinsOverSnoozeAndSilencesAlarms() {
+    let k = key(16, .sang)
+    let taken = Intake(medID: a.id, key: k, takenAt: oct(16, 7, 55), pills: 1)
+    let s = snap([a], intakes: [taken], snoozes: [k: oct(16, 8, 15)])
+    #expect(s.status(of: k, now: oct(16, 8, 5)) == .taken(at: oct(16, 7, 55)))
+    #expect(s.alarmOccurrences(now: oct(16, 7, 0), horizonDays: 1).filter { $0.key == k }.isEmpty)
+    // Báo thức đã đặt từ trước (chưa biết bản uống) bị huỷ khi đồng bộ về.
+    let before = snap([a]).alarmOccurrences(now: oct(16, 7, 0), horizonDays: 1).filter { $0.key == k }
+    let existing = before.map { ExistingAlarm(id: $0.id, isAlerting: false, fireDate: $0.fireDate) }
+    #expect(Set(s.alarmChanges(existing: existing, now: oct(16, 7, 0)).cancel) == Set(before.map(\.id)))
+}
+
+@Test func alarmToOpenOnlyOncePerRingAndOnlyWhileDue() {
+    let s = snap([a])
+    let hit = s.alarmToOpen(existing: [ringing], opened: [], now: oct(16, 8, 1))
+    #expect(hit?.id == ringing.id && hit?.key == key(16, .sang))
+    #expect(s.alarmToOpen(existing: [ringing], opened: [ringing.id], now: oct(16, 8, 1)) == nil)
+    let quiet = ExistingAlarm(id: ringing.id, isAlerting: false, fireDate: ringingFire)
+    #expect(s.alarmToOpen(existing: [quiet], opened: [], now: oct(16, 8, 1)) == nil)
+    let taken = Intake(medID: a.id, key: key(16, .sang), takenAt: oct(16, 8, 1), pills: 1)
+    #expect(snap([a], intakes: [taken]).alarmToOpen(existing: [ringing], opened: [], now: oct(16, 8, 2)) == nil)
+}
