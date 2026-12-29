@@ -104,12 +104,17 @@ extension Snapshot {
     public func ringNumber(of key: DoseKey, now: Date) -> Int { ringTimes(of: key).filter { $0 <= now }.count }
 
     // ponytail: 3 ngày × 3 cữ × maxRings (tối đa 5) = 45 báo thức; nếu AlarmKit giới hạn thấp hơn thì giảm `horizonDays`.
-    public func alarmOccurrences(now: Date, horizonDays: Int = 3) -> [AlarmOccurrence] {
+    public static let alarmHorizonDays = 3
+
+    public func alarmOccurrences(now: Date, horizonDays: Int = alarmHorizonDays) -> [AlarmOccurrence] {
         let today = DayStamp(now, calendar: calendar)
         var result: [AlarmOccurrence] = []
         for offset in 0..<max(horizonDays, 0) {
-            for key in keys(on: today.adding(days: offset, calendar: calendar), now: now) {
-                switch status(of: key, now: now) {
+            for slot in Slot.allCases {
+                let key = DoseKey(day: today.adding(days: offset, calendar: calendar), slot: slot)
+                // Xét tại giờ của chính cữ đó: bỏ lỡ cữ trước thì viên thuốc dồn sang cữ này mà không ai mở app để đặt lại.
+                // Uống rồi thì lần đặt lại ngay sau đó huỷ phần thừa.
+                switch status(of: key, now: max(now, key.start(times: times, calendar: calendar))) {
                 case .notYet, .due, .snoozed: break
                 default: continue
                 }
@@ -119,6 +124,20 @@ extension Snapshot {
             }
         }
         return result.sorted { $0.fireDate < $1.fireDate }
+    }
+
+    /// Giờ cữ đầu tiên của mỗi ngày sau tầm đặt báo thức: báo thức chỉ được đặt tiếp khi app chạy, nên máy để yên
+    /// quá `alarmHorizonDays` ngày thì cần lời nhắc mở app thay vì im hẳn.
+    // ponytail: hết `days` ngày nữa thì im hẳn; cần nhắc mãi thì dùng BGAppRefreshTask để đặt tiếp báo thức.
+    public func openAppReminders(now: Date, days: Int = 7) -> [Date] {
+        let today = DayStamp(now, calendar: calendar)
+        return (0..<max(days, 0)).compactMap { offset in
+            let day = today.adding(days: Self.alarmHorizonDays + offset, calendar: calendar)
+            return Slot.allCases.map { DoseKey(day: day, slot: $0) }.first { key in
+                let start = key.start(times: times, calendar: calendar)
+                return !scheduledMeds(at: key, now: start).isEmpty
+            }?.start(times: times, calendar: calendar)
+        }
     }
 
     /// Ruling F/J: không bao giờ huỷ báo thức đang reo (giờ reo đã qua nên không còn trong kế hoạch);

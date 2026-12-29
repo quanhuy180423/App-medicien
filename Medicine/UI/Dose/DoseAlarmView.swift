@@ -16,6 +16,7 @@ struct DoseAlarmView: View {
     @State private var ticked: Set<UUID> = []
     @State private var warnings: [UUID: Date] = [:]
     @State private var done: DoseDoneView.Summary?
+    @State private var saveFailed = false
 
     var body: some View {
         Group {
@@ -31,6 +32,9 @@ struct DoseAlarmView: View {
         .background(Color.bg.ignoresSafeArea())
         .preferredColorScheme(.light)
         .onAppear(perform: resetTicks)
+        .alert("Chưa lưu được", isPresented: $saveFailed) { Button("Đóng", role: .cancel) {} } message: {
+            Text("Lần uống này chưa được ghi lại. Hãy thử lại, đừng uống thêm.")
+        }
         // Rung một lần khi ghi uống xong; hoàn tác (done về nil) thì không rung.
         .sensoryFeedback(trigger: done?.at) { _, at in at == nil ? nil : .success }
     }
@@ -178,14 +182,15 @@ struct DoseAlarmView: View {
         let items = pending.filter { ids.contains($0.plan.id) }
         // Đã không còn thuốc chờ (xác nhận từ nơi khác, hoặc bấm đúp): không tạo màn Đã uống rỗng.
         guard !items.isEmpty else { return }
-        service.confirm(key, medIDs: items.map(\.plan.id), at: now)
+        let snoozedUntil = service.snapshot().snoozes[key]
+        guard service.confirm(key, medIDs: items.map(\.plan.id), at: now) else { return saveFailed = true }
         done = .init(key: key, at: now, medIDs: items.map(\.plan.id),
-                     items: items.map { "\($0.med.shownName) \($0.pills) viên" })
+                     items: items.map { "\($0.med.shownName) \($0.pills) viên" }, snoozedUntil: snoozedUntil)
     }
 
     private func undo() {
         guard let summary = done else { return }
-        service.undo(summary.key, medIDs: summary.medIDs)
+        service.undo(summary.key, medIDs: summary.medIDs, snoozedUntil: summary.snoozedUntil)
         done = nil
         resetTicks()
     }

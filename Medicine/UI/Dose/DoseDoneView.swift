@@ -11,6 +11,8 @@ struct DoseDoneView: View {
         let medIDs: [UUID]
         /// "Metformin 1 viên", chỉ các thuốc vừa ghi nhận.
         let items: [String]
+        /// Cữ đang hoãn lúc xác nhận; hoàn tác thì hoãn lại như cũ.
+        let snoozedUntil: Date?
     }
 
     let summary: Summary

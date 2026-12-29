@@ -46,17 +46,18 @@ extension Snapshot {
         return statuses.first(where: { $0.1 == .notYet })?.0
     }
 
-    /// Thuốc chưa ghi nhận ở cữ này mà lần uống trước còn quá gần: ID thuốc → giờ lần uống trước.
-    /// Ruling U: "quá gần" là dưới min(khoảng tối thiểu, khoảng giữa hai giờ cữ) − 60 phút,
-    /// để lần uống đúng giờ (Sáng 8:05 → Trưa 12:00) không bị cảnh báo mỗi ngày.
+    /// Thuốc chưa ghi nhận ở cữ này mà lần uống gần nhất còn quá gần: ID thuốc → giờ lần uống đó.
+    /// Xét mọi cữ khác, kể cả cữ sau: quên Sáng, vừa uống Trưa rồi mở lại Sáng cũng phải cảnh báo.
+    /// Ruling U: "quá gần" là dưới khoảng tối thiểu, nhưng không quá khoảng giữa hai giờ cữ trừ dung sai 60 phút,
+    /// để lần uống đúng giờ (Sáng 8:05 → Trưa 12:00) không bị cảnh báo mỗi ngày. Hai cữ sát nhau thì dung sai là một nửa.
     public func spacingWarnings(at key: DoseKey, now: Date) -> [UUID: Date] {
         var result: [UUID: Date] = [:]
         for med in scheduledMeds(at: key, now: now) {
             guard case .warn(let hours) = med.spacing, !index.has(med.id, at: key),
-                  let last = index.byMed[med.id]?.values.joined().filter({ $0.key < key }).max(by: { $0.takenAt < $1.takenAt })
+                  let last = index.byMed[med.id]?.values.joined().filter({ $0.key != key }).max(by: { $0.takenAt < $1.takenAt })
             else { continue }
-            let slotGap = key.start(times: times, calendar: calendar).timeIntervalSince(last.key.start(times: times, calendar: calendar))
-            guard now.timeIntervalSince(last.takenAt) < min(hours * 3600, slotGap) - 3600 else { continue }
+            let slotGap = abs(key.start(times: times, calendar: calendar).timeIntervalSince(last.key.start(times: times, calendar: calendar)))
+            guard now.timeIntervalSince(last.takenAt) < min(hours * 3600, slotGap - min(3600, slotGap / 2)) else { continue }
             result[med.id] = last.takenAt
         }
         return result

@@ -117,3 +117,26 @@ private let B = med(start: 16, slots: [.trua], total: 30)
     #expect(s.keys(on: key(16, .sang).day, now: oct(16, 12, 0)) == [key(16, .toi)])
     #expect(s.status(of: key(16, .sang), now: oct(16, 12, 0)) == nil)
 }
+
+/// Quên Sáng, uống Trưa lúc 12:00 rồi mở lại Sáng: phải cảnh báo, dù lần uống thuộc cữ sau.
+@Test func justTakenLaterSlotWarnsEarlierSlot() {
+    let s = snap([A, B], [take(A, key(16, .trua), at: oct(16, 12, 0))])
+    #expect(s.spacingWarnings(at: key(16, .sang), now: oct(16, 12, 5)) == [A.id: oct(16, 12, 0)])
+    #expect(s.lockScreenMedIDs(at: key(16, .sang), now: oct(16, 12, 5)).isEmpty)
+}
+
+/// Khoảng cách người dùng chọn được giữ nguyên; chỉ khoảng giữa hai giờ cữ mới được du di.
+@Test func shortSpacingStillWarns() {
+    let C = med(start: 16, slots: [.sang, .trua], total: 30, spacing: .warn(minHours: 1))
+    let s = snap([C], [take(C, key(16, .sang), at: oct(16, 11, 30))])
+    #expect(s.spacingWarnings(at: key(16, .trua), now: oct(16, 12, 0)) == [C.id: oct(16, 11, 30)])
+    #expect(s.spacingWarnings(at: key(16, .trua), now: oct(16, 12, 31)).isEmpty)
+}
+
+/// Đổi giờ cữ sau khi đợt đã đóng không được làm mất liều đã uống khỏi Lịch sử.
+@Test func recordedDoseOutsideCourseRangeStaysVisible() {
+    var C = med(start: 16, slots: [.sang], total: 2)
+    C.endKey = key(16, .toi)
+    let s = snap([C], [take(C, key(17, .sang), at: oct(17, 8, 5))])
+    #expect(s.keys(on: key(17, .sang).day, now: oct(18, 9, 0)) == [key(17, .sang)])
+}

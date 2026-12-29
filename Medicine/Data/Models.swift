@@ -212,7 +212,8 @@ enum AppModel {
     static let container: ModelContainer = {
         do {
             let container = try ModelContainer(for: Prescription.self, Course.self, Medication.self, IntakeRecord.self,
-                                               DoseSnooze.self, SkipRecord.self)
+                                               DoseSnooze.self, SkipRecord.self,
+                                               configurations: ModelConfiguration(groupContainer: storeLocation))
             // Trước mọi lần đọc (kể cả intent chạy khi chưa mở giao diện): thuốc chưa có đợt bị coi là ngưng, sẽ tắt nhầm báo thức.
             DoseService(context: container.mainContext).ensureCourses()
             SyncStore.assignMissingIDs(container.mainContext)
@@ -221,4 +222,13 @@ enum AppModel {
             fatalError("Không tạo được kho dữ liệu SwiftData: \(error)")
         }
     }()
+
+    /// Có App Group (cho widget) thì SwiftData mặc định chuyển kho vào đó. Trên iOS 26.5 nó tự chép kho cũ sang, nhưng tài liệu
+    /// không cam kết; chép hỏng là mất lịch sử uống và huỷ hết báo thức. Nên kho ở nguyên chỗ riêng của app, trừ máy đã
+    /// dùng kho trong App Group.
+    private static var storeLocation: ModelConfiguration.GroupContainer {
+        let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.huytrinh.Medicine")?
+            .appending(path: "Library/Application Support/default.store")
+        return shared.map { FileManager.default.fileExists(atPath: $0.path) } == true ? .automatic : .none
+    }
 }

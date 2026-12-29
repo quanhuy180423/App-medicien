@@ -159,3 +159,20 @@ private let ringing = ExistingAlarm(id: key(16, .sang).alarmID(.main, fireDate: 
     let taken = Intake(medID: a.id, key: key(16, .sang), takenAt: oct(16, 8, 1), pills: 1)
     #expect(snap([a], intakes: [taken]).alarmToOpen(existing: [ringing], opened: [], now: oct(16, 8, 2)) == nil)
 }
+
+/// Còn 1 viên mà bỏ lỡ Sáng thì viên đó dồn sang Tối: Tối cũng phải có báo thức đặt sẵn, vì không ai mở app để đặt lại.
+@Test func lastPillAlarmsEverySlotItMayMoveTo() {
+    let C = med(start: 16, slots: [.sang, .toi], total: 1)
+    let mains = snap([C]).alarmOccurrences(now: oct(16, 7, 0), horizonDays: 1).filter { $0.kind == .main }.map(\.key)
+    #expect(mains == [key(16, .sang), key(16, .toi)])
+    let taken = snap([C], intakes: [Intake(medID: C.id, key: key(16, .sang), takenAt: oct(16, 8, 1), pills: 1)])
+    #expect(taken.alarmOccurrences(now: oct(16, 8, 2), horizonDays: 1).isEmpty)
+}
+
+/// Báo thức chỉ đặt trước 3 ngày: sau đó mỗi ngày còn thuốc có một lời nhắc mở app.
+@Test func openAppRemindersFollowTheAlarmHorizon() {
+    let C = med(start: 16, slots: [.trua, .toi], total: 100)
+    #expect(snap([C]).openAppReminders(now: oct(16, 7, 0), days: 2) == [oct(19, 12, 0), oct(20, 12, 0)])
+    let few = med(start: 16, slots: [.trua], total: 0)
+    #expect(snap([few]).openAppReminders(now: oct(16, 7, 0), days: 2).isEmpty)
+}

@@ -252,9 +252,10 @@ public struct Snapshot: Sendable {
     }
 
     public func isScheduled(_ med: MedPlan, at key: DoseKey, now: Date) -> Bool {
-        guard med.contains(key) else { return false }
-        // Cữ đã ghi uống luôn được giữ, kể cả khi lịch lúc đó (theo lịch sử sửa) không có cữ này.
+        // Cữ đã ghi uống luôn được giữ, kể cả khi lịch lúc đó (theo lịch sử sửa) không có cữ này, hay khi đổi giờ cữ
+        // làm mốc đầu/cuối của đợt lệch đi một cữ.
         if index.has(med.id, at: key) { return med.past != nil || med.pills(at: key) > 0 }
+        guard med.contains(key) else { return false }
         guard pills(med, at: key) > 0 else { return false }
         if key.cutoff(times: times, calendar: calendar) <= now {
             if remaining(med) >= pills(med, at: key) { return true }

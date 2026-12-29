@@ -734,3 +734,18 @@ Kết luận: TỪ CHỐI (35/50 AC đạt; 12 AC đạt trên máy ảo, còn p
 - AC-101: widget cỡ nhỏ và vừa đã nằm trên màn hình chính gd3fix-tmp, Sáng và Trưa 29/12 đều "Đã uống", app đã tắt. Hẹn chụp lúc 00:02 ngày 30/12. Chưa có kết quả.
 - Sửa thêm khi chụp ảnh: thẻ thuốc sắp hết ghi "Còn 1 viên, đủ khoảng 2 ngày" sau khi đã uống cữ hôm nay (số ngày tính cả hôm nay). Đổi thành "Còn 1 viên, đủ đến ngày 30 tháng 12", đã xem trên máy ảo. Hôm nay và màn người thân vẫn ghi "chỉ còn đủ N ngày" theo cách đếm cũ.
 - 181/181 test lõi qua, Debug và Release build được.
+
+# Sau review PR 1 (PM, 29/12/2026)
+Lỗi tìm thấy khi review, đã sửa, có test tái hiện trước khi sửa trừ chỗ ghi khác:
+- Uống Trưa rồi mở lại Sáng bị quên: trước không cảnh báo "Mới uống lúc" vì chỉ xét cữ trước; nay xét mọi cữ khác, nút trên màn khoá cũng theo.
+- Khoảng cách tối thiểu 1 giờ không bao giờ cảnh báo. Nay dung sai 60 phút chỉ trừ vào khoảng giữa hai giờ cữ, không trừ vào số giờ người dùng chọn.
+- Viên cuối: bỏ lỡ một cữ thì cữ sau không có báo thức. Nay mọi cữ mà viên đó có thể dồn sang đều được đặt.
+- Không mở app quá 3 ngày thì hết báo thức. Nay có thông báo "Mở app để được nhắc tiếp" mỗi ngày trong 7 ngày kế tiếp, sau đó vẫn im.
+- Đổi giờ cữ làm mất liều đã uống của đợt cũ khỏi Lịch sử.
+- Bấm nhầm rồi hoàn tác làm mất lần hoãn; lưu hỏng không báo gì. Đã sửa, chưa có test tự động, chưa bấm thử trên giao diện.
+- Đồng bộ và máy chủ: xem commit f75eb0a.
+
+Kiểm:
+- 188 test lõi, 56 test backend qua; Debug và Release build được; bản Release không chứa chuỗi của phần dữ liệu mẫu và đăng nhập thử.
+- Cài đè bản 2d50cfa bằng bản mới trên máy ảo tạm iOS 26.5: còn đủ 7 thuốc, 27 lần uống. Bản c27ec79 cũng còn đủ (iOS tự chép kho sang App Group), nên lỗi mất dữ liệu mà review nêu không tái hiện; vẫn cố định vị trí kho để không phụ thuộc việc tự chép. Chưa kiểm báo thức sau khi cài đè.
+- Đồng bộ thật với backend ở máy: máy 1 đẩy lên, gỡ app, cài lại, kéo về đủ 5 nhóm, 7 thuốc, 27 lần uống.

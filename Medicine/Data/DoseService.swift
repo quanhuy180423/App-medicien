@@ -43,24 +43,33 @@ final class DoseService {
                         times: settings.times, calendar: calendar, reminder: settings.reminder)
     }
 
-    func confirm(_ key: DoseKey, medIDs: [UUID], at: Date = .now) {
+    /// false khi chưa lưu được: không ghi gì, báo thức giữ nguyên để cữ còn được nhắc.
+    @discardableResult
+    func confirm(_ key: DoseKey, medIDs: [UUID], at: Date = .now) -> Bool {
         var seen = Set<UUID>()
         let unique = medIDs.filter { seen.insert($0).inserted }
         // Đọc lỗi thì không ghi: bộ lọc chống xác nhận hai lần cần đủ ghi nhận cũ.
         let snap: Snapshot
-        do { snap = try loadSnapshot() } catch { return Self.report("confirm fetch failed", error) }
+        do { snap = try loadSnapshot() } catch { Self.log("confirm fetch failed", error); return false }
         for id in snap.medIDsToRecord(unique, at: key) {
             guard let plan = snap.meds.first(where: { $0.id == id }) else { continue }
             context.insert(IntakeRecord(medID: id, key: key, takenAt: at, pills: snap.pills(plan, at: key)))
         }
         deleteSnoozes(key)
         deleteSkips(key) // bỏ qua cũ không còn đúng khi đã uống
+        do { try context.save() } catch {
+            Self.log("confirm save failed", error)
+            context.rollback()
+            return false
+        }
         didChange()
+        return true
     }
 
     /// Xoá ghi nhận của cả cữ (chỉ bản do máy này tạo nếu thuốc có cả bản từ đồng bộ); có `medIDs` thì chỉ xoá ghi nhận của các thuốc đó.
     /// Đợt tự đóng vì cữ vừa xoá mà nay còn cữ phải uống thì mở lại; đợt kết thúc bằng tay không bao giờ mở lại.
-    func undo(_ key: DoseKey, medIDs: [UUID]? = nil, now: Date = .now) {
+    /// `snoozedUntil`: lần hoãn mà `confirm` đã xoá; trả lại để hoàn tác xong vẫn được nhắc.
+    func undo(_ key: DoseKey, medIDs: [UUID]? = nil, snoozedUntil: Date? = nil, now: Date = .now) {
         let (day, slot) = (key.day.id, key.slot.rawValue)
         var descriptor = FetchDescriptor<IntakeRecord>(predicate: #Predicate { $0.dayID == day && $0.slotRaw == slot })
         if let medIDs {
@@ -80,6 +89,7 @@ final class DoseService {
         removed = removed.filter { $0.fromSync != true || !hasLocal.contains($0.medID) }
         let affected = Set(removed.map(\.medID))
         removed.forEach(context.delete)
+        if let snoozedUntil, snoozedUntil > now { context.insert(DoseSnooze(key: key, until: snoozedUntil)) }
         do { try context.save() } catch { Self.report("undo save failed", error) }
         reopenAutoClosed(medIDs: affected, now: now)
         didChange()
