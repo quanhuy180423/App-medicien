@@ -217,7 +217,7 @@ Mọi endpoint cần `Authorization: Bearer <session_token>`; thiếu/sai 401 `u
 ### Xoá tài khoản
 - Xoá tài khoản, mọi phiên, bản ghi đồng bộ (cả ảnh, bia mộ), con trỏ, `synced_at`/múi giờ, mã mời, liên kết hai chiều; mã OTP còn hiệu lực bị huỷ.
 - Cố ý GIỮ (tự hết hạn theo TTL) bộ đếm giới hạn: số lần nhập sai mã mời (theo danh tính đăng nhập đã băm) và giãn cách/số lần gửi OTP (theo băm email).
-- Nhận 503 hay mất phản hồi: gọi lại với cùng token (phiên đang dùng bị xoá sau cùng). Nhận 401 khi gọi lại: đăng nhập lại rồi xoá lại (AC-97). Lỗi giữa chừng có thể đã xoá một phần dữ liệu trên server; dữ liệu trên máy không đổi.
+- Nhận 503 hay mất phản hồi: gọi lại với cùng token (phiên đang dùng bị xoá sau cùng). Nhận 401 khi gọi lại: đăng nhập lại rồi xoá lại (AC-97). Lỗi giữa chừng có thể đã xoá một phần dữ liệu trên server; dữ liệu trên máy không đổi. Tài khoản bị xoá trước bản ghi: từ đó push trả 401, app đăng nhập lại ra tài khoản mới và đẩy lại toàn bộ. Bản ghi mồ côi được dọn khi server khởi động.
 - Đẩy/checkpoint đến trong lúc xoá thì chờ rồi nhận 401. Đăng nhập lại cùng danh tính được account id mới, kho trống.
 
 ### Người thân

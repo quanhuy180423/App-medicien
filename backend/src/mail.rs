@@ -5,7 +5,7 @@ use std::pin::Pin;
 use lettre::message::{Mailbox, SinglePart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::Tls;
-use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
 use crate::config::{SmtpConfig, SmtpTls};
 
@@ -61,7 +61,8 @@ impl Mailer for SmtpMailer {
         Box::pin(async move {
             let msg = Message::builder()
                 .from(self.from.clone())
-                .to(mail.to.parse().map_err(|_| MailError)?)
+                // Địa chỉ trần, không nhận dạng "Tên <địa chỉ>".
+                .to(Mailbox::new(None, mail.to.parse::<Address>().map_err(|_| MailError)?))
                 .subject(mail.subject)
                 .singlepart(SinglePart::plain(mail.body))
                 .map_err(|_| MailError)?;

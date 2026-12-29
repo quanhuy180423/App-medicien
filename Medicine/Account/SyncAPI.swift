@@ -9,7 +9,10 @@ nonisolated struct SyncAPI: SyncTransport {
     func push(_ changes: [SyncChange]) async throws {
         var req = request(baseURL.appending(path: "v1/sync/push"), timeout: 120)
         req.httpMethod = "POST"
-        req.httpBody = try JSONEncoder().encode(["changes": changes])
+        // Server so nội dung theo thứ tự khoá: thứ tự cố định thì đẩy lại không bị coi là thay đổi mới.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        req.httpBody = try encoder.encode(["changes": changes])
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         _ = try await send(req)
     }

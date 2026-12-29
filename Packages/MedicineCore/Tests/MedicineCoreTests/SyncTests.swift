@@ -52,11 +52,13 @@ struct FakeDevice {
         queue.append(ref)
     }
 
-    mutating func sync(_ server: FakeServer) async throws {
+    /// `during`: thao tác của người dùng sau khi đẩy xong, trước khi áp dụng phần kéo về.
+    mutating func sync(_ server: FakeServer, during: (inout FakeDevice) -> Void = { _ in }) async throws {
         try await Sync.push(Sync.outgoing(touched: queue, current: { store[$0] }), via: server)
         queue = []
         let (changes, next) = try await Sync.pullAll(from: cursor, via: server)
-        for c in changes {
+        during(&self)
+        for c in Sync.applicable(changes, pending: Set(queue)) {
             switch Sync.action(for: c, existsLocally: store[c.ref] != nil) {
             case .insert, .update: store[c.ref] = c.data
             case .delete: store[c.ref] = nil
@@ -189,6 +191,28 @@ struct FakeDevice {
         try await one.sync(server)
         try await one.sync(server)
         #expect(await server.rows.count == before)
+    }
+
+    /// Server trả lại chính bản vừa đẩy: hoàn tác hay sửa lúc đang đồng bộ không được bị bản cũ đó đè.
+    @Test func editsMadeDuringSyncSurviveTheEcho() async throws {
+        let server = FakeServer()
+        var phone = FakeDevice(), other = FakeDevice()
+        let (r, v) = intake("1")
+        phone.write(r, v)
+        phone.write(medA, .object(["sang": .int(2)]))
+        let halved: JSONValue = .object(["sang": .int(1)])
+        try await phone.sync(server) { $0.write(r, nil); $0.write(medA, halved) }
+        #expect(phone.store[r] == nil && phone.store[medA] == halved)
+        try await phone.sync(server)
+        try await other.sync(server)
+        #expect(phone.store[r] == nil && phone.store[medA] == halved)
+        #expect(other.store[r] == nil && other.store[medA] == halved)
+    }
+
+    /// Bia mộ vẫn thắng bản sửa đang chờ, vì server không bao giờ cho hồi sinh.
+    @Test func tombstoneBeatsPendingEdit() {
+        let dead = SyncChange(kind: .medication, id: "A", data: nil), edit = SyncChange(kind: .medication, id: "B", data: .object([:]))
+        #expect(Sync.applicable([dead, edit], pending: [dead.ref, edit.ref]) == [dead])
     }
 
     /// Quy tắc 3: bản sửa server nhận sau cùng thắng ở cả hai máy.

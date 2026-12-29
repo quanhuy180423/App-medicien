@@ -66,6 +66,12 @@ async fn find_all(c: &Collection<Document>, filter: Document) -> Result<Vec<Docu
 pub async fn delete_account(State(s): State<Arc<AppState>>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let (hash, session) = authenticate(&s, &headers).await?;
     let acct = account_of(&session)?;
+    // Chạy riêng: app ngắt kết nối giữa chừng không được cắt ngang việc xoá.
+    tokio::spawn(wipe_account(s, acct, hash)).await.map_err(|_| ApiError::DbUnavailable)??;
+    Ok(Json(json!({"status": "ok"})))
+}
+
+async fn wipe_account(s: Arc<AppState>, acct: String, hash: String) -> Result<(), ApiError> {
     s.indexes.get_or_try_init(|| ensure_all(&s.db)).await?;
     let _links = s.lock(LINKS).await;
     // Lần đẩy đang chạy xong trước; lần đến sau thấy tài khoản không còn và không ghi gì.
@@ -81,15 +87,35 @@ pub async fn delete_account(State(s): State<Arc<AppState>>, headers: HeaderMap) 
             coll(db, "otps").update_one(doc! {"_id": a.get_str("ident").unwrap_or_default()}, doc! {"$unset": {"code_hash": "", "old": ""}}).await?;
         }
     }
-    coll(db, "records").delete_many(doc! {"account_id": &acct}).await?;
+    // Tài khoản trước bản ghi: lỗi sau bước này thì app nhận 401 khi đẩy, đăng nhập lại ra tài khoản mới và đẩy lại toàn bộ.
+    // Ngược lại thì còn tài khoản sống với kho rỗng, máy mới đăng nhập vào sẽ thiếu lịch sử uống.
     if let Ok(oid) = ObjectId::parse_str(&acct) {
         coll(db, "accounts").delete_one(doc! {"_id": oid}).await?;
     }
-    // Sau tài khoản: không còn ai đẩy được nên con trỏ không bị đánh số lại từ 1.
-    coll(db, "counters").delete_one(doc! {"_id": &acct}).await?;
+    wipe_records(db, &acct).await?;
     coll(db, "sessions").delete_many(doc! {"account_id": &acct, "_id": {"$ne": &hash}}).await?;
     coll(db, "sessions").delete_one(doc! {"_id": &hash}).await?;
-    Ok(Json(json!({"status": "ok"})))
+    Ok(())
+}
+
+async fn wipe_records(db: &Database, acct: &str) -> Result<(), ApiError> {
+    coll(db, "records").delete_many(doc! {"account_id": acct}).await?;
+    coll(db, "counters").delete_one(doc! {"_id": acct}).await?;
+    Ok(())
+}
+
+/// Dọn bản ghi còn sót khi lần xoá tài khoản bị lỗi giữa chừng mà không được gọi lại. Chạy lúc khởi động.
+// ponytail: `distinct` trả tối đa 16 MB (vài trăm nghìn tài khoản); nhiều hơn thì đổi sang aggregation.
+pub async fn purge_orphans(s: &AppState) -> Result<(), ApiError> {
+    for id in coll(&s.db, "records").distinct("account_id", doc! {}).await? {
+        let Some(acct) = id.as_str() else { continue };
+        let _guard = s.lock(acct).await;
+        // Id tài khoản không bao giờ dùng lại nên đã không còn thì xoá là an toàn.
+        if account_of_id(&s.db, acct).await?.is_none() {
+            wipe_records(&s.db, acct).await?;
+        }
+    }
+    Ok(())
 }
 
 fn code_hash(s: &AppState, code: &str) -> String {

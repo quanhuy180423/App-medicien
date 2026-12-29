@@ -26,7 +26,8 @@ fn normalize_email(raw: &str) -> Option<String> {
         && !domain.ends_with('.')
         && !domain.contains("..")
         && e.chars().count() <= 254
-        && !e.chars().any(|c| c.is_whitespace() || c.is_control());
+        // Ký tự đặc biệt cho phép viết `x<nannhan@c.d>`: mỗi cách viết một bộ đếm nhưng cùng một hộp thư.
+        && !e.chars().any(|c| c.is_whitespace() || c.is_control() || "<>()[]\\,;:\"".contains(c));
     ok.then_some(e)
 }
 

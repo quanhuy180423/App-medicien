@@ -12,6 +12,12 @@ async fn main() {
         eprintln!("Lỗi khởi động: {e}");
         std::process::exit(1);
     });
+    let sweep = state.clone();
+    tokio::spawn(async move {
+        if medicine_backend::purge_orphans(&sweep).await.is_err() {
+            tracing::warn!("chưa dọn được bản ghi mồ côi");
+        }
+    });
     let listener = tokio::net::TcpListener::bind(listen).await.unwrap_or_else(|e| {
         eprintln!("Không lắng nghe được {listen}: {e}");
         std::process::exit(1);

@@ -10,7 +10,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::get;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use medicine_backend::{APPLE_JWKS_URL, Config, GOOGLE_JWKS_URL, Mail, MailError, Mailer, build_state_with_mailer, router};
+use medicine_backend::{APPLE_JWKS_URL, AppState, Config, GOOGLE_JWKS_URL, Mail, MailError, Mailer, build_state_with_mailer, router};
 use mongodb::bson::doc;
 use serde_json::{Value, json};
 use tokio::io::copy_bidirectional;
@@ -159,6 +159,7 @@ struct Env {
     gjwks: Arc<Jwks>,
     http: reqwest::Client,
     db: String,
+    state: Arc<AppState>,
 }
 
 impl Env {
@@ -191,8 +192,8 @@ impl Env {
         let state = build_state_with_mailer(cfg, mailer.clone()).await.unwrap();
         let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", l.local_addr().unwrap());
-        tokio::spawn(axum::serve(l, router(state)).into_future());
-        Env { mailer, base, jwks, gjwks, http: reqwest::Client::new(), db }
+        tokio::spawn(axum::serve(l, router(state.clone())).into_future());
+        Env { mailer, base, jwks, gjwks, http: reqwest::Client::new(), db, state }
     }
 
     async fn cleanup(self) {
@@ -1042,7 +1043,7 @@ async fn otp_bad_requests_are_400_and_send_nothing() {
     let env = Env::start_cfg(&mongo_uri(), no_limits).await;
     let long_local = format!("{}@b.c", "a".repeat(65));
     let long_all = format!("a@{}.com", "b".repeat(250));
-    let bad_emails = ["", "   ", "a", "a@", "@b.c", "a@b", "a@@b.c", "a@b@c.d", "a@.com", "a@b.", "a@b..c", "a b@c.d", "a@b .c", "a\u{0}b@c.d", long_local.as_str(), long_all.as_str()];
+    let bad_emails = ["", "   ", "a", "a@", "@b.c", "a@b", "a@@b.c", "a@b@c.d", "a@.com", "a@b.", "a@b..c", "a b@c.d", "a@b .c", "a\u{0}b@c.d", "x1<nannhan@c.d>", "\"x\"@c.d", "a,b@c.d", "a@c.d>", long_local.as_str(), long_all.as_str()];
     for e in bad_emails {
         assert_err(&env.call(env.http.post(format!("{}{REQ}", env.base)).body(json!({"email": e}).to_string())).await, 400, "invalid_request");
         assert_err(&env.verify(e, "123456").await, 400, "invalid_request");
@@ -1706,9 +1707,39 @@ async fn delete_account_is_retryable_after_mid_way_failure() {
         db.collection::<mongodb::bson::Document>(broken).drop().await.unwrap();
         admin.run_command(doc! {"renameCollection": &bak, "to": &ns}).await.unwrap();
         assert!(env.traces(&a).await > 0);
+        // Không được còn tài khoản sống với kho đã mất: app phải nhận 401 để đẩy lại toàn bộ vào tài khoản mới.
+        assert_err(&env.push(&t, &[med("sau-loi", 1)]).await, 401, "unauthorized");
         assert_eq!(env.delete_me(&t).await.0, 200, "{broken}");
         assert_eq!(env.traces(&a).await, 0, "{broken}");
     }
+    env.cleanup().await;
+}
+
+// Xoá lỗi giữa chừng rồi không gọi lại: lần khởi động sau dọn phần mồ côi, không đụng tài khoản sống.
+#[tokio::test]
+async fn orphaned_records_are_purged() {
+    let env = Env::start().await;
+    let (t, _) = env.login_sub("song").await;
+    assert_eq!(env.push(&t, &[med("m1", 1)]).await.0, 200);
+    let ghost = mongodb::bson::oid::ObjectId::new().to_hex();
+    let records = env.mongo().await.collection::<mongodb::bson::Document>("records");
+    records.insert_one(doc! {"account_id": &ghost, "kind": "medication", "id": "x", "seq": 1i64}).await.unwrap();
+    assert!(medicine_backend::purge_orphans(&env.state).await.is_ok());
+    assert_eq!(env.traces(&ghost).await, 0);
+    assert_eq!(env.pull(&t, None).await.0.len(), 1);
+    env.cleanup().await;
+}
+
+// Nội dung giống toán tử Mongo: hoặc từ chối, hoặc lưu đúng; không được báo 200 mà bỏ mất.
+#[tokio::test]
+async fn operator_like_data_is_not_a_filter() {
+    let env = Env::start().await;
+    let (t, _) = env.login_sub("toan-tu").await;
+    let course = |data: Value| json!({"kind": "course", "id": "c1", "data": data});
+    assert_eq!(env.push(&t, &[course(json!({"autoClosed": false}))]).await.0, 200);
+    let (status, _) = env.push(&t, &[course(json!({"$ne": 1}))]).await;
+    let stored = env.get_rec(&t, "course", "c1").await.1;
+    assert!(status != 200 || stored["data"].get("$ne").is_some(), "{status} {stored}");
     env.cleanup().await;
 }
 

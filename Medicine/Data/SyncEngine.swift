@@ -67,13 +67,15 @@ final class SyncEngine {
     /// Một lần đồng bộ; đang chạy thì hẹn chạy thêm một lượt sau đó thay vì chạy song song.
     func syncNow() async {
         refreshPending()
-        guard !paused, AccountStore.shared.mode == .signedIn, let token = SessionKeychain.read() else { return }
+        guard !paused, AccountStore.shared.mode == .signedIn, SessionKeychain.read() != nil else { return }
         guard !running else { again = true; return }
         running = true
-        let api = SyncAPI(baseURL: AccountConfig.baseURL, token: token)
-        var result: Phase
+        var result = Phase.idle
         repeat {
             again = false
+            // Đọc lại mỗi lượt: có thể vừa đăng xuất rồi đăng nhập lại trong lúc lượt trước chạy.
+            guard let token = SessionKeychain.read() else { phase = .idle; break }
+            let api = SyncAPI(baseURL: AccountConfig.baseURL, token: token)
             phase = .syncing
             result = await runOnce(api)
             phase = result
@@ -136,15 +138,21 @@ final class SyncEngine {
             // Áp dụng trên chính context của giao diện (đang ở luồng chính, không chờ giữa chừng) để quan hệ và các
             // @Query của view cập nhật đúng: xoá bằng context khác để lại model đã xoá trong `course.meds` của giao diện,
             // và view đọc nó thì văng app.
-            if !pulled.changes.isEmpty { try apply(pulled.changes, main) }
+            // Từ đây tới hết `apply` không chờ: thao tác làm trong lúc gọi mạng giữ nguyên, lượt sau đẩy đi.
+            if main.hasChanges { try main.save() }
+            let pendingNow = Set(try outbox(Self.context(), withToken: false).refs)
+            let incoming = Sync.applicable(pulled.changes, pending: pendingNow)
+            if incoming.count < pulled.changes.count { again = true }
+            if !incoming.isEmpty { try apply(incoming, main) }
             // Con trỏ lưu sau khi đã áp dụng xong; tắt app giữa chừng thì kéo lại, áp dụng lại vô hại.
             defaults.set(pulled.cursor, forKey: Key.cursor)
             lastSyncedAt = .now
             defaults.set(lastSyncedAt, forKey: Key.lastSyncedAt)
-            if !pulled.changes.isEmpty { await DoseService(context: main).refreshReminders() }
+            if !incoming.isEmpty { await DoseService(context: main).refreshReminders() }
             return .idle
         } catch SyncError.unauthorized {
-            AccountStore.shared.sessionRejected()
+            // 401 của token cũ không được làm hỏng phiên vừa đăng nhập lại.
+            if SessionKeychain.read() == api.token { AccountStore.shared.sessionRejected() }
             return .failed
         } catch {
             DoseService.log("sync failed", error)

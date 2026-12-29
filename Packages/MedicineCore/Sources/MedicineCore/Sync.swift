@@ -177,6 +177,12 @@ public enum Sync {
         return sorted(changes.enumerated().filter { last[$0.element.ref] == $0.offset }.map(\.element))
     }
 
+    /// Phần kéo về được phép áp dụng. Bản ghi đã đổi trên máy từ lúc đẩy (`pending`) thì giữ bản của máy: bản kéo về
+    /// thường chính là bản cũ vừa đẩy, áp dụng sẽ làm sống lại liều đã hoàn tác. Bia mộ luôn áp dụng (server không hồi sinh).
+    public static func applicable(_ changes: [SyncChange], pending: Set<SyncRef>) -> [SyncChange] {
+        changes.filter { $0.isTombstone || !pending.contains($0.ref) }
+    }
+
     public enum Action: Equatable, Sendable { case insert, update, delete, ignore }
 
     /// Áp dụng một thay đổi kéo về. IntakeRecord chỉ thêm, không bao giờ sửa; bia mộ chỉ xoá đúng bản ghi đó.

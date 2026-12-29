@@ -28,6 +28,7 @@ use tokio::sync::OnceCell;
 use jwks::{JwksVerifier, VerifyError};
 pub use config::{APPLE_JWKS_URL, Config, GOOGLE_JWKS_URL, SmtpConfig, SmtpTls};
 pub use mail::{Mail, MailError, Mailer};
+pub use social::purge_orphans;
 use error::{ApiError, is_duplicate_key};
 
 pub struct AppState {
@@ -46,7 +47,12 @@ pub struct AppState {
 impl AppState {
     /// Khoá tuần tự theo khoá chuỗi (account id, "otp:<băm>", "links").
     pub(crate) async fn lock(&self, key: &str) -> tokio::sync::OwnedMutexGuard<()> {
-        let m = self.push_locks.lock().unwrap().entry(key.to_owned()).or_default().clone();
+        let m = {
+            let mut locks = self.push_locks.lock().unwrap();
+            // Bỏ khoá không còn ai giữ hay chờ, để khoá lạ (email bất kỳ) không tích lại mãi.
+            locks.retain(|_, m| Arc::strong_count(m) > 1);
+            locks.entry(key.to_owned()).or_default().clone()
+        };
         m.lock_owned().await
     }
 }

@@ -125,7 +125,7 @@ async fn apply(c: &Collection<Document>, acct: &str, ch: &Change, seq: i64) -> R
         (Some(data), _) => {
             // Cùng nội dung thì không đổi con trỏ, để đẩy lại lô cũ không bắt máy khác tải lại (kể cả ảnh).
             let mut same = alive.clone();
-            same.insert("data", data);
+            same.insert("data", doc! {"$eq": data}); // `$eq`: nội dung của client không bao giờ được hiểu là toán tử
             if c.find_one(same).await?.is_some() {
                 return Ok(());
             }
