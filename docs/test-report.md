@@ -749,3 +749,8 @@ Kiểm:
 - 188 test lõi, 56 test backend qua; Debug và Release build được; bản Release không chứa chuỗi của phần dữ liệu mẫu và đăng nhập thử.
 - Cài đè bản 2d50cfa bằng bản mới trên máy ảo tạm iOS 26.5: còn đủ 7 thuốc, 27 lần uống. Bản c27ec79 cũng còn đủ (iOS tự chép kho sang App Group), nên lỗi mất dữ liệu mà review nêu không tái hiện; vẫn cố định vị trí kho để không phụ thuộc việc tự chép. Chưa kiểm báo thức sau khi cài đè.
 - Đồng bộ thật với backend ở máy: máy 1 đẩy lên, gỡ app, cài lại, kéo về đủ 5 nhóm, 7 thuốc, 27 lần uống.
+
+# AC-101: widget qua nửa đêm (PM, 30/12/2026)
+- Máy ảo gd3fix-tmp (iOS 26.5), app tắt từ 15:03 ngày 29/12. Ảnh chụp lúc 00:14 ngày 30/12 (hẹn 00:02 nhưng lệnh chạy trễ).
+- Trước: Sáng "Đã uống lúc 08:05", Trưa "Đã uống lúc 15:01", Tối "Cữ tới 18:30". Sau: cả ba cữ là "Cữ tới" (08:00, 14:45, 18:30); widget nhỏ chuyển sang Sáng 08:00. Không còn "Đã uống" của hôm trước.
+- Kết quả: đạt trên máy ảo, với bản cài trước các sửa lỗi sau review PR 1 (phần widget không đổi). Chưa biết widget đổi đúng lúc 00:00 hay trễ vài phút. Chờ PO chấm lại.
