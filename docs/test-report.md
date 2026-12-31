@@ -762,3 +762,10 @@ Kiểm:
 - Nút lưu (31/12/2026, cùng máy ảo, đọc lại từ dữ liệu và sau khi mở lại app): "Cộng vào" 13 × 2 đưa Canxi D3 từ 3 lên 29 viên, còn 27, đủ đến 26/1, hết cảnh báo sắp hết. "Lưu thuốc" 8 × 3 lưu 24 viên, cữ tối 1 viên, kèm ảnh. Các thuốc khác không đổi.
 - Giới hạn thấy khi thử: ảnh không phải thuốc (thác nước) vẫn bị đếm ra 14 "viên", không hiện "Không đếm được". Máy ảo không chạy Vision nên chưa biết iPhone thật có vậy không.
 - Chưa kiểm: camera và Vision tách vật trên iPhone thật; dòng "Không đếm được" trên giao diện; chụp nhiều vỉ khác nhau (camera máy ảo không chụp được). Báo thức sau khi lưu chưa đối chiếu. Độ chính xác với ảnh thật ngoài 2 ảnh mẫu.
+
+# Đọc quy cách trên vỏ hộp thuốc (PM, 31/12/2026)
+- 207 test lõi qua (thêm 10 test cho `PackLabel`, `TextLine` và `PillStrip`); Debug và Release build được.
+- Vision trên máy Mac, ảnh hộp tự vẽ: đọc đúng khi nghiêng 5-7 độ, xoay 90/180/270 độ, và khi hộp chiếm khoảng 30% khung hình. Chữ cao dưới khoảng 12 điểm ảnh thì không đọc được.
+- Máy ảo gd3fix-tmp (iOS 26.5), màn "Mua thêm thuốc": "Hộp 3 vỉ x 10 viên" ra 30, 2 hộp ra 60; "Chai 100 viên" ra 100 và hỏi theo chai; dưới 2 giây mỗi ảnh. "Không phải, đếm viên trong ảnh" hiện "Không đếm được", nút "Cộng vào" khoá. Hai ảnh vỉ cũ vẫn 13 và 8 viên. Không lưu gì vào dữ liệu demo.
+- Lỗi thấy khi thử, đã sửa: chữ in trên hộp bị đếm thành viên ("VITAMIN C 1000" ra 12). Câu hướng dẫn bảo bấm trừ khi có nhiều hộp sẽ trừ ở mọi hộp, đổi thành chụp riêng hộp uống dở.
+- Chưa kiểm: hộp thuốc thật (chữ dập nổi, giấy bóng loá, phông lạ) và camera iPhone thật; thời gian đọc lần đầu trên iPhone (lần đầu trên Mac mất khoảng 26 giây để nạp mô hình); cỡ chữ lớn nhất ở màn vỏ hộp; bấm lưu với số đọc từ hộp.

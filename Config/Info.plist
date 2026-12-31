@@ -7,7 +7,7 @@
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Để chuông reo đúng giờ uống thuốc, kể cả khi máy để im lặng.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Để chụp vỉ thuốc và đếm số viên.</string>
+	<string>Để chụp vỉ thuốc, vỏ hộp và đếm số viên.</string>
 	<key>PrivacyURL</key>
 	<string>$(PRIVACY_URL)</string>
 	<key>TermsURL</key>
