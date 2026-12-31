@@ -8,6 +8,10 @@
 	<string>Để chuông reo đúng giờ uống thuốc, kể cả khi máy để im lặng.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Để chụp vỉ thuốc, vỏ hộp và đếm số viên.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Để nghe bạn nói cách uống thuốc. Lời nói không được lưu lại.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>App này chỉ nhận giọng ngay trên máy, không gửi lời nói đi đâu. Dùng để ghi cách uống thuốc.</string>
 	<key>PrivacyURL</key>
 	<string>$(PRIVACY_URL)</string>
 	<key>TermsURL</key>

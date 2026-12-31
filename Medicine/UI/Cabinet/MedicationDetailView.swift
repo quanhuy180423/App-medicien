@@ -54,6 +54,7 @@ struct MedicationDetailView: View {
                     Label("Còn \(left) viên", systemImage: left > 0 ? "checkmark.circle" : "exclamationmark.triangle.fill")
                         .font(.title2.weight(.bold)).foregroundStyle(left > 0 ? Color.okGreen : Color.lowInk)
                     Text(med.scheduleText).font(.title3)
+                    if let note = med.note { Text(note).font(.title3.weight(.semibold)) }
                     if PastDoses.isWaiting(med.pastDoses, now: .now) {
                         // Màn để mở qua 0:00 thì dòng này cũng tự mất.
                         TimelineView(.everyMinute) { time in
@@ -158,6 +159,7 @@ private struct EditSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
+    @State private var note: String
     @State private var doses: [Slot: Int]
     /// Đang hỏi cữ mới bắt đầu từ khi nào; `askedAt` là lúc bấm "Lưu".
     @State private var question: AddedSlotQuestion?
@@ -166,6 +168,7 @@ private struct EditSheet: View {
     init(med: Medication) {
         self.med = med
         _name = State(initialValue: med.name ?? "")
+        _note = State(initialValue: med.note ?? "")
         let plan = med.plan(calendar: .current, times: AppSettings.load().times)
         _doses = State(initialValue: Dictionary(uniqueKeysWithValues: plan.slots.map { ($0, plan.pills(at: $0)) }))
     }
@@ -185,6 +188,7 @@ private struct EditSheet: View {
                 Text("Uống vào cữ nào?").font(.title3).foregroundStyle(Color.ink2)
                 SlotDosePicker(doses: $doses)
                 if doses.isEmpty { Text("Chưa chọn cữ nào.").font(.title3).foregroundStyle(Color.danger) }
+                NoteField(note: $note)
                 BigButton(title: "Lưu", action: trySave)
                 .disabled(doses.isEmpty)
                 LinkButton(title: "Huỷ") { dismiss() }
@@ -214,6 +218,7 @@ private struct EditSheet: View {
     private func save(fromTomorrow: Bool?) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         med.name = trimmed.isEmpty ? nil : trimmed
+        med.note = NoteField.stored(note)
         med.setSchedule(newDoses, fromTomorrow: fromTomorrow, now: askedAt, times: AppSettings.load().times)
         DoseService(context: modelContext).didChange()
         dismiss()

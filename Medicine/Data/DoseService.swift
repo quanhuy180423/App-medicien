@@ -276,7 +276,7 @@ final class DoseService {
             let perDose = max(old.slotDoses.values.max() ?? 1, 1)
             let med = Medication(name: old.name, photo: old.photo,
                                  slotDoses: Dictionary(uniqueKeysWithValues: slots.map { ($0, perDose) }),
-                                 totalPills: doses * perDose, startDate: now, spacingMinHours: old.spacingMinHours)
+                                 totalPills: doses * perDose, startDate: now, spacingMinHours: old.spacingMinHours, note: old.note)
             context.insert(med)
             med.course = course
             med.prescription = group

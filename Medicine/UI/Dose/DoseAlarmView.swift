@@ -139,6 +139,7 @@ struct DoseAlarmView: View {
                     .background(Color.dangerBg, in: RoundedRectangle(cornerRadius: 12))
             }
             Text("\(pills) viên").font(grid ? .title3 : .title2).foregroundStyle(Color.ink2)
+            if let note = med.note { Text(note).font(.title3.weight(.semibold)) }
             // VoiceOver đã đọc trạng thái qua `accessibilityValue`.
             Text(on ? "Sẽ ghi đã uống" : "Chưa chọn")
                 .font(.title3.weight(.semibold)).foregroundStyle(on ? Color.okGreen : Color.ink2)

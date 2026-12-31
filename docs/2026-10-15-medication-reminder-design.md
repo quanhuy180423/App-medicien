@@ -67,6 +67,15 @@ App xoay quanh một ý: mỗi cữ reo một lần cho tất cả thuốc của
 - Hộp còn nguyên: chụp mặt hộp có ghi quy cách ("Hộp 3 vỉ x 10 viên", "Chai 100 viên"). App đọc chữ ngay trên máy, điền số viên của hộp và hiện câu đọc được để mẹ đối chiếu; mẹ chọn số hộp, bớt viên nếu hộp uống dở, hoặc bấm "Không phải, đếm viên trong ảnh". Đọc ra hai số khác nhau thì không đoán. Chữ in trên hộp không bị đếm thành viên.
 - Đếm không ra thì app nói thẳng "Không đếm được", không đoán "1 viên": đếm thiếu làm báo thức tắt sớm. Vẫn nhập tay được.
 
+### Nói cách uống
+
+- Khi thêm thuốc, có thể bấm "Nói cách uống" và nói một câu, ví dụ "Thuốc ho uống 3 ngày, sáng 1 viên, tối 1 viên, sau ăn". Nhận giọng chạy ngay trên máy, không gửi lời nói đi. Không cho dùng micro hoặc máy không nghe được tiếng Việt thì gõ chữ.
+- App hiện lại câu nghe được (sửa được) và điều app hiểu: tên thuốc, cữ kèm giờ, số ngày, lời dặn. Chỉ điền sẵn; mẹ xem lại ở bước 2 rồi mới lưu.
+- Không đoán liều: câu không nói mấy viên thì hỏi. Câu có điều app không nhắc đúng được (nửa viên, cách ngày, thuốc uống khi cần, đổi liều giữa đợt, hai loại thuốc, có cả chiều lẫn tối, có chỗ nói lại) thì báo và để mẹ tự chọn cữ.
+- "Chiều" được xếp vào cữ Tối. Hàm lượng (mg) bị bỏ khỏi tên vì bộ nhận giọng hay nghe sai số.
+- Số viên nhiều hơn số ngày đã nói thì hỏi "Đủ 3 ngày" hay "Hết thuốc"; ít hơn thì báo thiếu mấy viên.
+- Lời dặn ("Sau ăn") là một ô riêng của thuốc, sửa được, hiện ở màn uống thuốc và chi tiết thuốc.
+
 ### Cữ uống
 
 - Cữ là mốc giờ theo bữa ăn, đặt một lần cho cả app: Sáng 8:00, Trưa 12:00, Tối 18:30 (giá trị mặc định, sửa được).

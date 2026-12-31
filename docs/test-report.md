@@ -769,3 +769,12 @@ Kiểm:
 - Máy ảo gd3fix-tmp (iOS 26.5), màn "Mua thêm thuốc": "Hộp 3 vỉ x 10 viên" ra 30, 2 hộp ra 60; "Chai 100 viên" ra 100 và hỏi theo chai; dưới 2 giây mỗi ảnh. "Không phải, đếm viên trong ảnh" hiện "Không đếm được", nút "Cộng vào" khoá. Hai ảnh vỉ cũ vẫn 13 và 8 viên. Không lưu gì vào dữ liệu demo.
 - Lỗi thấy khi thử, đã sửa: chữ in trên hộp bị đếm thành viên ("VITAMIN C 1000" ra 12). Câu hướng dẫn bảo bấm trừ khi có nhiều hộp sẽ trừ ở mọi hộp, đổi thành chụp riêng hộp uống dở.
 - Chưa kiểm: hộp thuốc thật (chữ dập nổi, giấy bóng loá, phông lạ) và camera iPhone thật; thời gian đọc lần đầu trên iPhone (lần đầu trên Mac mất khoảng 26 giây để nạp mô hình); cỡ chữ lớn nhất ở màn vỏ hộp; bấm lưu với số đọc từ hộp.
+
+# Nói cách uống khi thêm thuốc (PM, 31/12/2026)
+- 225 test lõi qua (thêm 18 test cho `SpokenMed` và `Dictation`); Debug và Release build được.
+- So bộ nhận giọng trên Mac, 12 câu × 3 kiểu đọc bằng giọng máy "Linh": bộ của Apple đúng liều và cữ 36/36, VietASR (sherpa-onnx) 32/36, có ưu tiên từ thì 35/36. Chọn bộ của Apple. Phép thử có lợi cho Apple vì giọng "Linh" cũng của Apple. Tên thuốc ngoại thì cả hai đều nghe sai.
+- Máy ảo gd3fix-tmp (iOS 26.5), gõ câu thay cho nói: "Thuốc ho uống 3 ngày mỗi ngày 02 liều sáng chiều sau ăn" ra đúng tên, cữ sáng và tối, 3 ngày, sau ăn; app hỏi mấy viên và khoá nút tới khi chọn. Nhập 8 viên thì hỏi "Đủ 3 ngày" hay "Hết thuốc"; chọn đủ 3 ngày lưu 6 viên, đọc lại từ dữ liệu đúng. Lời dặn hiện ở màn uống thuốc và chi tiết. Từ chối quyền thì báo rõ và gõ chữ được. Cỡ chữ lớn nhất không bị cắt.
+- Cài đè lên dữ liệu bản trước: còn đủ 7 thuốc, 29 lần uống.
+- Lỗi thấy khi thử, đã sửa: hai loại thuốc trong một câu bị gộp làm một; liều đổi giữa đợt không được báo; câu không hiểu vẫn bấm "Đúng rồi" được.
+- Chưa kiểm: nói thật qua micro (cả trên máy ảo lẫn iPhone), kể cả bấm "Nói xong", nghỉ giữa câu, và bị cuộc gọi hay báo thức chen vào; giọng người lớn tuổi và giọng vùng miền; iPhone có sẵn bộ tiếng Việt trên máy hay không; đồng bộ ô lời dặn giữa hai máy.
+- Giới hạn: chọn "Đủ 3 ngày" thì viên dư không nằm trong Tủ thuốc, và thuốc đợt ngắn vẫn báo "sắp hết". Lời dặn chưa hiện trên màn khoá.

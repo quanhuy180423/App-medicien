@@ -22,6 +22,7 @@ struct NewMedFlow: View {
         let perDay = draft.doses.values.reduce(0, +)
         let summary = perDay == 0 ? "Chưa chọn cữ nào."
             : "Mỗi ngày \(perDay) viên. \(draft.count) viên đủ khoảng \(draft.count / perDay) ngày."
+        let choosing = (draft.spare ?? 0) > 0
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Bước 2 trên 2").font(.title3).foregroundStyle(Color.ink2)
@@ -32,10 +33,20 @@ struct NewMedFlow: View {
                         Text("Có \(draft.count) viên").font(.title3).foregroundStyle(Color.ink2)
                     }
                 }
+                ForEach(draft.spoken?.warnings ?? [], id: \.self) { WarningLine(text: $0) }
                 Text("Uống vào cữ nào?").font(.title2.weight(.bold))
                 Card { SlotDosePicker(doses: $draft.doses) }
                 Text(summary).font(.title3.weight(.semibold)).foregroundStyle(perDay == 0 ? Color.danger : Color.ink)
-                BigButton(title: "Lưu thuốc", action: save).disabled(perDay == 0 || saved)
+                if let days = draft.spoken?.days, let spare = draft.spare {
+                    if spare < 0 {
+                        WarningLine(text: "Bạn nói uống \(days) ngày, cần \(draft.count - spare) viên. Còn thiếu \(-spare) viên.")
+                    } else if spare > 0 {
+                        Text("Bạn nói uống \(days) ngày, chỉ cần \(draft.count - spare) viên. Nhắc đến khi nào?").font(.title2.weight(.bold))
+                        CapsuleChoice(options: [("Đủ \(days) ngày", Optional(true)), ("Hết thuốc", Optional(false))], selection: $draft.onlySpokenDays)
+                    }
+                }
+                NoteField(note: $draft.note)
+                BigButton(title: "Lưu thuốc", action: save).disabled(perDay == 0 || saved || (choosing && draft.onlySpokenDays == nil))
             }
             .padding(16)
         }
@@ -59,7 +70,8 @@ struct NewMedFlow: View {
         saved = true
         let service = DoseService(context: modelContext)
         let med = Medication(name: trimmedName.isEmpty ? nil : trimmedName, photo: draft.photo,
-                             slotDoses: draft.doses, totalPills: draft.count, startDate: .now, spacingMinHours: 4)
+                             slotDoses: draft.doses, totalPills: draft.pillsToTake, startDate: .now, spacingMinHours: 4,
+                             note: NoteField.stored(draft.note))
         service.addMedication(med, to: course)
         dismiss()
     }
