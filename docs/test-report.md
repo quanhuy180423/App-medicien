@@ -754,3 +754,9 @@ Kiểm:
 - Máy ảo gd3fix-tmp (iOS 26.5), app tắt từ 15:03 ngày 29/12. Ảnh chụp lúc 00:14 ngày 30/12 (hẹn 00:02 nhưng lệnh chạy trễ).
 - Trước: Sáng "Đã uống lúc 08:05", Trưa "Đã uống lúc 15:01", Tối "Cữ tới 18:30". Sau: cả ba cữ là "Cữ tới" (08:00, 14:45, 18:30); widget nhỏ chuyển sang Sáng 08:00. Không còn "Đã uống" của hôm trước.
 - Kết quả: đạt trên máy ảo, với bản cài trước các sửa lỗi sau review PR 1 (phần widget không đổi). Chưa biết widget đổi đúng lúc 00:00 hay trễ vài phút. Chờ PO chấm lại.
+
+# Nâng cấp đếm viên: nhân số vỉ, chạm để sửa (PM, 31/12/2026)
+- 197 test lõi qua (thêm 9 test cho `PillStrip` và cách gộp kết quả); Debug và Release build được.
+- Máy ảo gd3fix-tmp (iOS 26.5), màn "Mua thêm thuốc": ảnh 13 viên nang đánh dấu đủ 13, ảnh 8 viên trắng đủ 8. Chạm ô trống thành 14, chạm khung còn 13. 2 vỉ thành 26. Gói 7 viên, 2 gói thành 14. "Chụp lại", nhập tay và cỡ chữ lớn nhất hiển thị đúng.
+- Lỗi thấy khi thử, đã sửa: "Chụp lại" còn giữ công tắc gói 7 viên nên ảnh sau bị tính 7 viên. Khung tròn đè lên viên bên cạnh, đổi thành khung ôm viên.
+- Chưa kiểm: camera và Vision tách vật trên iPhone thật; dòng "Không đếm được" trên giao diện; chụp nhiều vỉ khác nhau; bấm lưu (cả "Mua thêm" và "Thuốc mới"). Độ chính xác với ảnh thật ngoài 2 ảnh mẫu.

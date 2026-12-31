@@ -6,16 +6,13 @@ import Vision
 enum PillCounter {
     /// Hộp của từng viên, chuẩn hoá 0…1, gốc ở góc trên bên trái. Rỗng khi không đếm được.
     /// Vision tách vật (vỉ, viên rời); trong mỗi vật đếm các đốm màu cùng tông (`PillBlobs`), để một vỉ ra đúng số viên.
-    /// ponytail: viên trắng trên giấy bạc vẫn bị đếm cả vỉ là 1, mẹ sửa bằng +/−. Nếu sai nhiều thì đổi sang một mô hình Core ML riêng.
+    /// ponytail: vỉ khó (viên trắng, bóc dở, loá) có thể đếm sai hoặc ra rỗng, mẹ chạm lên ảnh để sửa. Nếu sai nhiều thì đổi sang mô hình Core ML riêng.
     @concurrent
     static func detect(in image: CGImage) async throws -> [CGRect] {
         // Vision không chạy được (ví dụ trên simulator) thì vẫn đếm đốm màu trên cả ảnh.
         let objects = (try? instanceBoxes(in: image)) ?? []
         let regions = objects.isEmpty ? [CGRect(x: 0, y: 0, width: 1, height: 1)] : objects
-        return regions.flatMap { region in
-            let pills = pillBoxes(in: image, region: region)
-            return pills.count >= 2 ? pills : (objects.isEmpty ? [] : [region])
-        }
+        return PillBlobs.combine(regions.map { ($0, pillBoxes(in: image, region: $0)) })
     }
 
     /// Đốm màu của viên thuốc trong `region` (chuẩn hoá), trả về hộp chuẩn hoá theo cả ảnh.
