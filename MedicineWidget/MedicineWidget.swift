@@ -2,7 +2,7 @@ import MedicineCore
 import SwiftUI
 import WidgetKit
 
-/// Chỉ xem: không nút, không liên kết, chạm đâu cũng chỉ mở app (AC-102).
+/// Chỉ xem, không nút ghi liều: chạm đâu cũng mở app, tới giờ thì app mở màn uống (AC-102).
 @main
 struct MedicineWidget: Widget {
     var body: some WidgetConfiguration {
@@ -11,10 +11,11 @@ struct MedicineWidget: Widget {
                 // Lớn hơn nữa thì cảnh báo trùng đẩy trạng thái ra khỏi khung cố định.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .containerBackground(Color.bg, for: .widget)
+                .widgetURL(WidgetContent.tapURL)
         }
         .configurationDisplayName("Nhắc uống thuốc")
         .description("Xem cữ thuốc hôm nay.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
         // Khối màu tràn ra tận mép.
         .contentMarginsDisabled()
     }
@@ -52,7 +53,29 @@ struct WidgetView: View {
     @Environment(\.widgetContentMargins) private var margins
 
     var body: some View {
-        if family == .accessoryRectangular { lockScreen.padding(margins) } else { home }
+        switch family {
+        case .accessoryInline: inline
+        case .accessoryRectangular: lockScreen.padding(margins)
+        default: home
+        }
+    }
+
+    private var large: Bool { family == .systemLarge }
+    /// Cỡ nhỏ và vừa có cảnh báo thì thiếu chỗ cho khối.
+    private var tight: Bool { content.duplicate && !large }
+
+    /// Dòng cạnh ngày giờ ở màn hình khoá: hệ thống chỉ cho một hình và một dòng chữ.
+    private var inline: some View {
+        Label(content.line, systemImage: inlineIcon)
+            .accessibilityLabel((content.duplicate ? WidgetContent.duplicateText + ". " : "") + spokenHeadline)
+    }
+
+    private var inlineIcon: String {
+        if content.duplicate { return "exclamationmark.triangle.fill" }
+        return switch content.headline {
+        case .dose(let row): look(row.status).icon
+        case .note(let note): note.icon
+        }
     }
 
     /// Màn hình khoá: cữ đang nêu bật, hệ thống tự tô màu nên không có khối nền.
@@ -75,12 +98,14 @@ struct WidgetView: View {
         .accessibilityLabel((content.duplicate ? WidgetContent.duplicateText + ". " : "") + spokenHeadline)
     }
 
-    /// Cỡ nhỏ: khối cữ nêu bật, cảnh báo trùng là dải riêng ở đáy để không chìm vào màu khối. Cỡ vừa: thêm các cữ còn lại.
+    /// Cỡ nhỏ: khối cữ nêu bật, cảnh báo trùng là dải riêng ở đáy để không chìm vào màu khối. Cỡ vừa và lớn: thêm các cữ còn lại.
     private var home: some View {
-        let others = family == .systemMedium ? content.rows.filter { content.headline != .dose($0) } : []
-        return HStack(spacing: 0) {
+        let others = family == .systemSmall ? [] : content.rows.filter { content.headline != .dose($0) }
+        let layout = large ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             VStack(spacing: 0) {
-                block
+                // Cỡ lớn: khối chỉ lấy phần trên, chỗ còn lại cho danh sách chữ to. Đủ ba hàng là lúc khối chỉ có một câu.
+                block.frame(maxHeight: !large || others.isEmpty ? .infinity : others.count > 2 ? 110 : 145)
                 if content.duplicate {
                     warning.lineLimit(2)
                         // Lớn hơn nữa thì cảnh báo đẩy trạng thái ra khỏi khung cố định.
@@ -110,41 +135,46 @@ struct WidgetView: View {
             case .dose(let row):
                 HStack {
                     // Có cảnh báo thì thiếu chỗ: tên cữ thế vào chỗ hình buổi.
-                    if content.duplicate { title(row) } else { symbol(row.slot.icon) }
+                    if tight { title(row) } else { symbol(row.slot.icon) }
                     Spacer(minLength: 4)
                     symbol(look(row.status).icon)
                 }
-                if !content.duplicate { title(row) }
+                if !tight { title(row) }
                 Spacer(minLength: 0)
-                Text(row.text).font(.title2.bold()).lineLimit(2).layoutPriority(1)
+                Text(row.text).font(large ? .title.bold() : .title2.bold()).lineLimit(2).layoutPriority(1)
             case .note(let note):
                 symbol(note.icon)
                 Spacer(minLength: 0)
-                Text(note.rawValue).font(.title3.bold()).lineLimit(3).layoutPriority(1)
+                Text(note.rawValue).font(large ? .title.bold() : .title3.bold()).lineLimit(3).layoutPriority(1)
             }
         }
         // Phần còn lại trên dải cảnh báo chỉ đủ hai dòng trạng thái ở cỡ này.
-        .dynamicTypeSize(...(content.duplicate ? DynamicTypeSize.large : .xxxLarge))
+        .dynamicTypeSize(...(tight ? DynamicTypeSize.large : .xxxLarge))
         .foregroundStyle(tint(ink))
         .padding(.horizontal, 14)
-        .padding(.vertical, content.duplicate ? 8 : 14)
+        .padding(.vertical, tight ? 8 : 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(fill(background))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenHeadline)
     }
 
-    private func title(_ row: WidgetContent.Row) -> some View { Text(row.title).font(.headline).lineLimit(1) }
+    private func title(_ row: WidgetContent.Row) -> some View { Text(row.title).font(large ? .title3.bold() : .headline).lineLimit(1) }
 
     /// Hình giữ nguyên cỡ để nhường chỗ cho chữ khi máy đặt chữ lớn.
     private func symbol(_ name: String) -> some View { Image(systemName: name).font(.title2.bold()).dynamicTypeSize(.large) }
 
     private func list(_ rows: [WidgetContent.Row]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let font: Font = !large ? .subheadline : rows.count > 2 ? .title3 : .title2
+        return VStack(alignment: .leading, spacing: 4) {
             ForEach(rows, id: \.slot) { row in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("\(Image(systemName: row.slot.icon)) \(row.title)").font(.subheadline.bold()).foregroundStyle(tint(.ink))
-                    status(row).font(.subheadline.weight(.medium)).layoutPriority(1)
+                HStack(spacing: 12) {
+                    if large { symbol(row.slot.icon).frame(width: 32).foregroundStyle(tint(.ink)) }
+                    VStack(alignment: .leading, spacing: 0) {
+                        (large ? Text(row.title) : Text("\(Image(systemName: row.slot.icon)) \(row.title)"))
+                            .font(font.bold()).foregroundStyle(tint(.ink))
+                        status(row).font(font.weight(.medium)).layoutPriority(1)
+                    }
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -152,7 +182,7 @@ struct WidgetView: View {
                 .accessibilityLabel(row.spoken)
             }
         }
-        // ponytail: nửa khung trên iPhone nhỏ chỉ đủ "Đã uống lúc 08:06" ở cỡ này; muốn to hơn thì phải thêm cỡ widget lớn.
+        // `font` đã chọn vừa khít khung trên iPhone nhỏ; cỡ vừa cần chữ to hơn thì dùng cỡ lớn.
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -177,7 +207,7 @@ struct WidgetView: View {
 
     private var warning: some View {
         Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(WidgetContent.duplicateText)")
-            .font(.caption.weight(.bold)).foregroundStyle(tint(.danger))
+            .font((large ? Font.headline : .caption).bold()).foregroundStyle(tint(.danger))
     }
 
     private var spokenHeadline: String {

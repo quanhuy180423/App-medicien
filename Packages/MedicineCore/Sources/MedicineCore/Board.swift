@@ -46,6 +46,11 @@ extension Snapshot {
         return statuses.first(where: { $0.1 == .notYet })?.0
     }
 
+    /// Cữ mở thẳng màn uống khi chạm widget: cữ đang nêu bật và đã tới giờ, như nút "Uống ngay" ở Hôm nay.
+    public func doseToTake(now: Date) -> DoseKey? {
+        featured(now: now).flatMap { status(of: $0, now: now)?.isOpenish == true ? $0 : nil }
+    }
+
     /// Thuốc chưa ghi nhận ở cữ này mà lần uống gần nhất còn quá gần: ID thuốc → giờ lần uống đó.
     /// Xét mọi cữ khác, kể cả cữ sau: quên Sáng, vừa uống Trưa rồi mở lại Sáng cũng phải cảnh báo.
     /// Ruling U: "quá gần" là dưới khoảng tối thiểu, nhưng không quá khoảng giữa hai giờ cữ trừ dung sai 60 phút,

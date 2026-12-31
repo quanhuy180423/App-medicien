@@ -113,6 +113,8 @@ struct DoseAlarmView: View {
                         if partial {} else if last { service.skip(key, at: now) } else { service.snooze(key, from: now) }
                         close()
                     }
+                    // "Xong" của cữ uống thiếu đã không ghi gì.
+                    if router.openedFromWidget, !partial { LinkButton(title: "Đóng, chưa ghi gì", action: close) }
                 } else {
                     LinkButton(title: "Xong", action: close)
                 }

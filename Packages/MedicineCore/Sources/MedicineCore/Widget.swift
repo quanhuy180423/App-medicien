@@ -32,6 +32,17 @@ public struct WidgetContent: Equatable, Sendable {
     public var duplicate = false
 
     public static let duplicateText = "Có thể uống trùng, mở app"
+    /// Chạm widget. Không kèm cữ: widget có thể cũ, app tự tính cữ cần uống lúc mở. Không khai báo scheme trong Info.plist
+    /// nên app khác không gọi được.
+    public static let tapURL = URL(string: "medicine-widget://dose")!
+    /// Một dòng cạnh ngày giờ ở màn hình khoá: "Sáng: chưa uống".
+    public var line: String {
+        if duplicate { return Self.duplicateText }
+        return switch headline {
+        case .dose(let row): "\(row.slot.title): \(row.text.prefix(1).lowercased())\(row.text.dropFirst())"
+        case .note(let note): note.rawValue
+        }
+    }
     /// Không đọc được dữ liệu hoặc dữ liệu quá hạn.
     public static let openApp = WidgetContent(headline: .note(.openApp))
 }

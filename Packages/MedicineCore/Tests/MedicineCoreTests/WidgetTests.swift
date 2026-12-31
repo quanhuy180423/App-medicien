@@ -37,6 +37,27 @@ struct WidgetTests {
         #expect(d.content(now: oct(15, 7, 0), calendar: vnCal).rows.map(\.spoken).first == "Cữ Sáng, 2 thuốc, Cữ tới 08:00")
     }
 
+    @Test func oneLineForTheLockScreen() throws {
+        let twice = [intake(a, key(15, .sang), oct(15, 8, 0)), intake(a, key(15, .sang), oct(15, 8, 9))]
+        func line(_ d: WidgetData, _ now: Date) -> String { d.content(now: now, calendar: vnCal).line }
+        #expect(line(try data(snap()), oct(15, 7, 0)) == "Sáng: cữ tới 08:00")
+        #expect(line(try data(snap()), oct(15, 8, 0)) == "Sáng: chưa uống")
+        #expect(line(try data(snap([])), oct(15, 8, 0)) == "Chưa có thuốc")
+        #expect(line(try data(snap(nil, twice)), oct(15, 9, 0)) == "Có thể uống trùng, mở app")
+    }
+
+    /// Chạm widget chỉ mở màn uống cho cữ đã tới giờ và chưa xong.
+    @Test func tapOpensOnlyADoseThatIsDue() {
+        let morning = [a, b].map { intake($0, key(15, .sang), oct(15, 8, 5)) }
+        #expect(snap().doseToTake(now: oct(15, 7, 59)) == nil)
+        #expect(snap().doseToTake(now: oct(15, 8, 0)) == key(15, .sang))
+        #expect(snap(nil, [morning[0]]).doseToTake(now: oct(15, 8, 10)) == key(15, .sang))
+        #expect(snap(snoozes: [key(15, .sang): oct(15, 8, 20)]).doseToTake(now: oct(15, 8, 10)) == key(15, .sang))
+        #expect(snap(nil, morning).doseToTake(now: oct(15, 8, 10)) == nil)
+        #expect(snap(skips: [key(15, .sang)]).doseToTake(now: oct(15, 8, 10)) == nil)
+        #expect(snap([]).doseToTake(now: oct(15, 8, 0)) == nil)
+    }
+
     @Test func midnightDropsYesterdaysTaken() throws {
         let taken = [intake(a, key(15, .sang), oct(15, 8, 5)), intake(b, key(15, .sang), oct(15, 8, 6)),
                      intake(c, key(15, .trua), oct(15, 12, 1)),

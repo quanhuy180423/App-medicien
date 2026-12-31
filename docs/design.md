@@ -364,8 +364,8 @@ Quy ước cho GĐ4..6: chữ trong ngoặc kép có trong AC (hoặc PM chốt)
 - Lỗi (dòng dưới nút, `Color.danger`): mất mạng, backend dừng, 5xx, quá thời gian chờ: "Chưa xoá được tài khoản. Hãy kiểm tra kết nối rồi thử lại." Phiên hết hạn, 401 hoặc chưa có token: "Hãy đăng nhập lại rồi xoá tài khoản." (nút "Đăng nhập lại" đã ở ngay trên).
 
 ## [GĐ4] Widget (AC-98..104)
-- Cỡ: `systemSmall`, `systemMedium`, `accessoryRectangular`. KHÔNG làm `accessoryCircular`: không đủ chỗ cho tên cữ, số thuốc và trạng thái bằng chữ.
-- Không tên, không ảnh thuốc; không nút, không `Link`; chạm bất kỳ đâu chỉ mở app (AC-102, 103). Tên trong thư viện widget: "Nhắc uống thuốc"*, mô tả "Xem cữ thuốc hôm nay."*
+- Cỡ: `systemSmall`, `systemMedium`, `systemLarge`, `accessoryRectangular`, `accessoryInline`. KHÔNG làm `accessoryCircular`: không đủ chỗ cho tên cữ, số thuốc và trạng thái bằng chữ.
+- Không tên, không ảnh thuốc; không nút, không `Link`; cả widget là một chỗ chạm (`widgetURL`, AC-102, 103). Tên trong thư viện widget: "Nhắc uống thuốc"*, mô tả "Xem cữ thuốc hôm nay."*
 - Cữ hiển thị = `featured(now:)` (đúng cữ tab Hôm nay nêu bật). Trạng thái luôn là biểu tượng + chữ (màn khoá đơn sắc nên không dựa vào màu):
 
 | `DoseStatus` | Chữ | Biểu tượng, màu |
@@ -382,6 +382,9 @@ Quy ước cho GĐ4..6: chữ trong ngoặc kép có trong AC (hoặc PM chốt)
 - Nhỏ: một khối màu kín khung. Trên: hình buổi (`sunrise.fill`, `sun.max.fill`, `moon.fill`) bên trái, biểu tượng trạng thái bên phải; rồi "Sáng · 3 thuốc"*; dưới cùng là trạng thái (to nhất, tối đa 2 dòng). "N thuốc" = số thuốc của cữ đó.
 - Màu khối (chữ): `due`, `missed` `accent` (trắng, khối đậm duy nhất để nhìn từ xa biết chưa uống); `notYet` `field` (`ink`); `snoozed`, `partial` `lowBg` (`lowInk`); `taken`, "Hôm nay đã uống xong" `okGreenBg` (`okGreen`); `skipped` `dangerBg` (`danger`); các câu khác `field` (`ink`). Chế độ nhuộm màu: chữ `.primary`, khối chỉ là lớp mờ.
 - Vừa: nửa trái là khối như cỡ nhỏ, nửa phải trên nền `Color.bg` liệt kê các cữ còn lại (hình buổi + "Trưa · 2 thuốc", dưới là trạng thái). Không còn cữ nêu bật thì liệt kê đủ các cữ; chỉ có một cữ thì khối chiếm cả khung.
+- Lớn: khối ở trên, danh sách các cữ còn lại ở dưới với chữ to hơn cỡ vừa (`title2`, đủ ba hàng thì `title3`), cảnh báo trùng `headline`.
+- Chạm: app tự tính lại cữ lúc chạm (widget có thể đã cũ). Cữ `due`, `snoozed`, `partial` thì mở màn uống; còn lại chỉ mở app. Màn uống mở kiểu này có thêm nút chữ "Đóng, chưa ghi gì"* dưới cùng, vì có thể là chạm nhầm và lần nhắc cuối chỉ có "Bỏ qua cữ này". Màn uống đang mở sẵn thì giữ nguyên.
+- Dòng cạnh ngày giờ `accessoryInline`: một hình và "Sáng: chưa uống"; có bản ghi trùng thì thay bằng câu cảnh báo.
 - Màn khoá `accessoryRectangular`: 3 dòng chữ, không khối màu: "Sáng · 3 thuốc" / trạng thái / cảnh báo nếu có.
 - Cảnh báo trùng: `exclamationmark.triangle.fill` + "Có thể uống trùng, mở app", `Color.danger` trên dải `dangerBg` ở đáy khối (thiếu chỗ nên bỏ hình buổi); hiện khi BẤT KỲ cữ hôm nay có bản ghi trùng (không phụ thuộc đã bấm "Đã hiểu").
 - Không còn cữ nêu bật: "Hôm nay đã uống xong" hoặc "Hôm nay đã hết cữ" (chữ của TodayView); hôm nay không có cữ nào: "Hôm nay không có cữ"*. Cỡ vừa vẫn liệt kê các hàng.

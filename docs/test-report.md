@@ -776,3 +776,11 @@ Kiểm:
 - Lỗi thấy khi vẽ thử, đã sửa: chữ lớn làm trạng thái bị cắt thành "Chưa u…"; đủ ba cữ thì cảnh báo trùng bị đẩy khỏi khung.
 - Máy ảo gd3fix-tmp (iOS 26.5): hai widget trên màn hình chính hiện đúng; ghi cữ sáng thì khối đổi từ xanh đậm "Chưa uống" sang "Trưa, Cữ tới 14:45" và hàng Sáng ghi "Đã uống lúc 12:54".
 - Chưa kiểm: iPhone thật; màn hình khoá (đổi cách viết code, giữ bố cục); chế độ nhuộm màu và StandBy do hệ thống vẽ; VoiceOver.
+
+# Widget: cỡ lớn, chạm mở màn uống, dòng màn hình khoá (PM, 31/12/2026)
+- 209 test lõi qua (thêm 2 test: chữ của dòng màn hình khoá, chỉ cữ tới giờ mới mở màn uống); Debug và Release build được.
+- App thử ngoài dự án: cỡ lớn vẽ 12 trạng thái ở khung iPhone nhỏ nhất (chữ thường và `xxxLarge`) và khung iPhone 17, không bị cắt chữ; cỡ nhỏ và vừa không đổi.
+- Máy ảo gd3fix-tmp (iOS 26.5): chạm widget khi cữ sáng chưa uống mở thẳng màn uống, cả khi app tắt hẳn (cỡ nhỏ) và chạy nền (cỡ vừa). "Đóng, chưa ghi gì" không ghi, hoãn hay bỏ qua. Mở bằng "Uống ngay" thì không có nút này. Ghi xong rồi chạm lại chỉ mở app. Ở cỡ chữ lớn nhất ba nút vẫn đủ chỗ, phần trên cuộn được.
+- Lỗi thấy khi thử, đã sửa: ở lần nhắc cuối, màn uống chỉ có "Đã uống" và "Bỏ qua cữ này", nên chạm nhầm widget là không có đường lui.
+- Cỡ lớn hiện đúng trong thư viện tiện ích của iOS. Đổi widget cỡ vừa đang có sang cỡ lớn trên màn hình chính thì hai lần đều không đổi, chưa rõ do máy ảo, do trang hết chỗ hay do widget.
+- Chưa kiểm: iPhone thật; cỡ lớn đặt trên màn hình chính; dòng cạnh ngày giờ trên màn hình khoá; VoiceOver.
