@@ -1,0 +1,4 @@
+# Caddy tự xin và gia hạn chứng chỉ HTTPS, tự chuyển http sang https, và ghi đè X-Forwarded-For do khách tự khai.
+{$API_DOMAIN} {
+	reverse_proxy backend:8080
+}

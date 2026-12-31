@@ -1172,6 +1172,39 @@ async fn otp_rate_limits_with_retry_after() {
     env.cleanup().await;
 }
 
+// Giới hạn theo IP: nhiều email khác nhau từ cùng một nơi
+#[tokio::test]
+async fn otp_rate_limit_per_ip() {
+    let from = async |env: &Env, ip: &str, email: &str| {
+        let r = env.http.post(format!("{}{REQ}", env.base)).header("X-Forwarded-For", ip).body(json!({"email": email}).to_string()).send().await.unwrap();
+        (r.status().as_u16(), r.headers().get("retry-after").map(|h| h.to_str().unwrap().parse::<u64>().unwrap()))
+    };
+    let env = Env::start_cfg(&mongo_uri(), |c| {
+        c.client_ip_header = Some("X-Forwarded-For".into());
+        c.otp_max_per_ip_hour = 2;
+    })
+    .await;
+    assert_eq!(from(&env, "203.0.113.7", "a@b.co").await.0, 200);
+    assert_eq!(from(&env, "203.0.113.7", "a@b.co").await.0, 429); // bị chặn theo email: không tốn lượt của IP
+    assert_eq!(from(&env, "9.9.9.9, 203.0.113.7", "b@b.co").await.0, 200);
+    let (status, retry) = from(&env, "8.8.8.8, 203.0.113.7", "c@b.co").await; // khai IP giả phía trước không thoát
+    assert_eq!(status, 429);
+    assert!((3590..=3600).contains(&retry.unwrap()), "{retry:?}");
+    assert_eq!(env.mails(), 2);
+    assert_eq!(from(&env, "203.0.113.8", "c@b.co").await.0, 200); // nơi khác không bị ảnh hưởng
+    // gửi thư hỏng vẫn tính lượt của IP
+    env.mailer.fail.store(true, Ordering::SeqCst);
+    assert_eq!(from(&env, "203.0.113.8", "d@b.co").await.0, 503);
+    assert_eq!(from(&env, "203.0.113.8", "e@b.co").await.0, 429);
+    env.cleanup().await;
+
+    // không khai header tin cậy thì bỏ qua header, không giới hạn theo IP
+    let env = Env::start_cfg(&mongo_uri(), |c| c.otp_max_per_ip_hour = 1).await;
+    assert_eq!(from(&env, "203.0.113.7", "a@b.co").await.0, 200);
+    assert_eq!(from(&env, "203.0.113.7", "b@b.co").await.0, 200);
+    env.cleanup().await;
+}
+
 // AC-65
 #[tokio::test]
 async fn otp_mailer_failure_is_503_and_does_not_count_or_replace_code() {
@@ -1358,6 +1391,8 @@ fn config_otp_and_smtp() {
     let c = cfg_of(&[]).unwrap();
     assert_eq!((c.otp_ttl.as_secs(), c.otp_max_attempts, c.otp_resend.as_secs(), c.otp_max_per_hour), (600, 5, 60, 5));
     assert!(c.smtp.is_none());
+    assert_eq!((c.otp_max_per_ip_hour, c.client_ip_header), (30, None));
+    assert!(cfg_of(&[("OTP_MAX_PER_IP_HOUR", "0")]).is_err());
     let c = cfg_of(&[("OTP_TTL_SECONDS", "3"), ("OTP_MAX_ATTEMPTS", "2"), ("OTP_RESEND_SECONDS", "0"), ("OTP_MAX_PER_HOUR", "9")]).unwrap();
     assert_eq!((c.otp_ttl.as_secs(), c.otp_max_attempts, c.otp_resend.as_secs(), c.otp_max_per_hour), (3, 2, 0, 9));
     for (k, bad) in [("OTP_TTL_SECONDS", "0"), ("OTP_MAX_ATTEMPTS", "0"), ("OTP_MAX_PER_HOUR", "0"), ("OTP_RESEND_SECONDS", "-1"), ("OTP_TTL_SECONDS", "x"), ("SMTP_PORT", "70000")] {
