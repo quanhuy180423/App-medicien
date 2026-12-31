@@ -759,4 +759,6 @@ Kiểm:
 - 197 test lõi qua (thêm 9 test cho `PillStrip` và cách gộp kết quả); Debug và Release build được.
 - Máy ảo gd3fix-tmp (iOS 26.5), màn "Mua thêm thuốc": ảnh 13 viên nang đánh dấu đủ 13, ảnh 8 viên trắng đủ 8. Chạm ô trống thành 14, chạm khung còn 13. 2 vỉ thành 26. Gói 7 viên, 2 gói thành 14. "Chụp lại", nhập tay và cỡ chữ lớn nhất hiển thị đúng.
 - Lỗi thấy khi thử, đã sửa: "Chụp lại" còn giữ công tắc gói 7 viên nên ảnh sau bị tính 7 viên. Khung tròn đè lên viên bên cạnh, đổi thành khung ôm viên.
-- Chưa kiểm: camera và Vision tách vật trên iPhone thật; dòng "Không đếm được" trên giao diện; chụp nhiều vỉ khác nhau; bấm lưu (cả "Mua thêm" và "Thuốc mới"). Độ chính xác với ảnh thật ngoài 2 ảnh mẫu.
+- Nút lưu (31/12/2026, cùng máy ảo, đọc lại từ dữ liệu và sau khi mở lại app): "Cộng vào" 13 × 2 đưa Canxi D3 từ 3 lên 29 viên, còn 27, đủ đến 26/1, hết cảnh báo sắp hết. "Lưu thuốc" 8 × 3 lưu 24 viên, cữ tối 1 viên, kèm ảnh. Các thuốc khác không đổi.
+- Giới hạn thấy khi thử: ảnh không phải thuốc (thác nước) vẫn bị đếm ra 14 "viên", không hiện "Không đếm được". Máy ảo không chạy Vision nên chưa biết iPhone thật có vậy không.
+- Chưa kiểm: camera và Vision tách vật trên iPhone thật; dòng "Không đếm được" trên giao diện; chụp nhiều vỉ khác nhau (camera máy ảo không chụp được). Báo thức sau khi lưu chưa đối chiếu. Độ chính xác với ảnh thật ngoài 2 ảnh mẫu.
