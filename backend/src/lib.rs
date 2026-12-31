@@ -42,6 +42,9 @@ pub struct AppState {
     /// Khoá đẩy theo tài khoản: cấp con trỏ và ghi theo đúng thứ tự để lần kéo không bao giờ bỏ sót.
     // ponytail: khoá trong tiến trình nên chỉ đúng với một bản backend chạy; nhiều bản thì cần khoá phân tán.
     push_locks: std::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// Các lần xin mã theo IP trong một giờ qua. IP chỉ nằm trong bộ nhớ, không ghi xuống DB hay log.
+    // ponytail: khởi động lại là đếm lại từ đầu; cần chặt hơn thì chuyển vào MongoDB.
+    otp_ips: std::sync::Mutex<std::collections::HashMap<std::net::IpAddr, Vec<i64>>>,
 }
 
 impl AppState {
@@ -92,6 +95,7 @@ pub async fn build_state_with_mailer(cfg: Config, mailer: Arc<dyn Mailer>) -> Re
         mailer,
         indexes: OnceCell::new(),
         push_locks: Default::default(),
+        otp_ips: Default::default(),
         cfg,
     }))
 }

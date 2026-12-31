@@ -1,10 +1,12 @@
 //! Email OTP (AC-56..65). Server chỉ lưu băm có khoá của email chuẩn hoá và của mã (Q-24); không log email/mã/thư.
+use std::net::{IpAddr, Ipv6Addr};
 use std::sync::Arc;
 
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::extract::rejection::BytesRejection;
+use axum::http::HeaderMap;
 use mongodb::bson::{DateTime, Document, doc};
 use serde_json::{Value, json};
 
@@ -61,7 +63,34 @@ fn secs_up(ms: i64) -> u64 {
     ((ms + 999) / 1000).max(1) as u64
 }
 
-pub async fn request(State(s): State<Arc<AppState>>, body: Result<Bytes, BytesRejection>) -> Result<Json<Value>, ApiError> {
+/// IP để đếm, lấy từ phần tử CUỐI của header (phần do proxy của mình thêm; phần trước đó khách tự khai được).
+/// IPv6 gộp theo /64 vì một nhà mạng cấp cho mỗi khách cả dải đó. Không đọc được thì dùng chung một ô, không bỏ qua giới hạn.
+fn client_ip(headers: &HeaderMap, name: &str) -> IpAddr {
+    let last = headers.get_all(name).iter().next_back().and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit(',').next());
+    match last.and_then(|v| v.trim().parse::<IpAddr>().ok()).map(|ip| ip.to_canonical()) {
+        Some(IpAddr::V6(ip)) => Ipv6Addr::from_bits(ip.to_bits() & !u128::from(u64::MAX)).into(),
+        Some(ip) => ip,
+        None => Ipv6Addr::UNSPECIFIED.into(),
+    }
+}
+
+/// Ghi một lần xin mã của IP này. Tính cả lần gửi thư hỏng, để địa chỉ rác không bắt máy chủ gọi SMTP vô hạn.
+fn take_ip_slot(s: &AppState, headers: &HeaderMap, now: i64) -> Result<(), ApiError> {
+    let Some(name) = &s.cfg.client_ip_header else { return Ok(()) };
+    let mut ips = s.otp_ips.lock().unwrap();
+    ips.retain(|_, times| {
+        times.retain(|t| *t > now - HOUR_MS);
+        !times.is_empty()
+    });
+    let times = ips.entry(client_ip(headers, name)).or_default();
+    if times.len() >= s.cfg.otp_max_per_ip_hour as usize {
+        return Err(ApiError::RateLimited(secs_up(times[0] + HOUR_MS - now)));
+    }
+    times.push(now);
+    Ok(())
+}
+
+pub async fn request(State(s): State<Arc<AppState>>, headers: HeaderMap, body: Result<Bytes, BytesRejection>) -> Result<Json<Value>, ApiError> {
     let email = email_of(&parse_body(body)?)?;
     s.indexes.get_or_try_init(|| ensure_indexes(&s.db)).await?;
     let eh = keyed(&s, "email", &email);
@@ -88,6 +117,7 @@ pub async fn request(State(s): State<Arc<AppState>>, body: Result<Bytes, BytesRe
     if wait > 0 {
         return Err(ApiError::RateLimited(secs_up(wait)));
     }
+    take_ip_slot(&s, &headers, now)?;
 
     // Số 6 chữ số có thể bắt đầu bằng 0. Gửi thư xong mới thay mã cũ và mới tính lượt (AC-65).
     let code = format!("{:06}", rand::random_range(0..1_000_000u32));
@@ -160,7 +190,24 @@ pub async fn verify(State(s): State<Arc<AppState>>, body: Result<Bytes, BytesRej
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_email;
+    use super::{client_ip, normalize_email};
+    use axum::http::HeaderMap;
+
+    #[test]
+    fn client_ip_uses_last_hop_and_groups_ipv6() {
+        let ip = |v: &str| {
+            let mut h = HeaderMap::new();
+            h.insert("x-forwarded-for", v.parse().unwrap());
+            client_ip(&h, "X-Forwarded-For").to_string()
+        };
+        assert_eq!(ip("203.0.113.7"), "203.0.113.7");
+        assert_eq!(ip("1.2.3.4, 203.0.113.7"), "203.0.113.7"); // khách tự khai 1.2.3.4
+        assert_eq!(ip("::ffff:203.0.113.7"), "203.0.113.7");
+        assert_eq!(ip("2001:db8:1:2:aaaa::1"), ip("2001:db8:1:2:bbbb::9"));
+        assert_ne!(ip("2001:db8:1:2::1"), ip("2001:db8:1:3::1"));
+        assert_eq!(ip("rac"), "::");
+        assert_eq!(client_ip(&HeaderMap::new(), "X-Forwarded-For").to_string(), "::");
+    }
 
     #[test]
     fn email_rules() {

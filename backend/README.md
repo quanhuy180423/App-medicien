@@ -20,6 +20,9 @@ APP_ENV=dev APPLE_JWKS_URL=http://127.0.0.1:8081/jwks.json cargo run
 ```
 Chạy app Debug với tham số `-fakeAppleSub userA` (Simulator gọi được `http://127.0.0.1:8080`), rồi bấm "Đăng nhập bằng Apple": bỏ qua hộp thoại Apple, `sub` = `userA`. Thiếu giá trị, rỗng hoặc chỉ khoảng trắng thì bỏ qua tham số. Nếu đổi bundle id thì đặt `APPLE_BUNDLE_ID` cho khớp (token thử dùng bundle id của app).
 
+## Đưa lên máy chủ thật
+Xem [deploy/README.md](deploy/README.md) (Docker Compose: Caddy HTTPS, backend, MongoDB, sao lưu).
+
 ## Biến môi trường
 | Biến | Mặc định | Ghi chú |
 |------|----------|---------|
@@ -34,6 +37,8 @@ Chạy app Debug với tham số `-fakeAppleSub userA` (Simulator gọi được
 | `OTP_MAX_ATTEMPTS` | `5` | số lần nhập sai tối đa cho mỗi mã (>= 1) |
 | `OTP_RESEND_SECONDS` | `60` | giãn cách giữa hai lần gửi thành công cho cùng email (>= 0) |
 | `OTP_MAX_PER_HOUR` | `5` | số lần gửi thành công tối đa mỗi email trong cửa sổ trượt 3600 giây (>= 1) |
+| `CLIENT_IP_HEADER` | (không đặt) | tên header chứa IP khách do proxy của mình đặt, vd. `X-Forwarded-For` (lấy phần tử cuối). Không đặt thì không giới hạn theo IP. CHỈ đặt khi backend nằm sau proxy, nếu không ai cũng giả được IP |
+| `OTP_MAX_PER_IP_HOUR` | `30` | số lần xin mã tối đa mỗi IP (IPv6: mỗi dải /64) trong 3600 giây, tính cả lần gửi thư hỏng; vượt thì 429 kèm `Retry-After`. Đếm trong bộ nhớ, khởi động lại là đếm lại (>= 1) |
 | `EMAIL_PEPPER` | dev: giá trị cố định không bí mật; ngoài dev có `SMTP_HOST` thì BẮT BUỘC | khoá trộn vào băm email và OTP. ĐỔI GIÁ TRỊ = mọi tài khoản Email cũ không đăng nhập được nữa (định danh là băm có khoá) |
 | `SMTP_HOST` | (không đặt) | không đặt thì gửi mã trả 503 `email_unavailable` |
 | `SMTP_PORT` | `587` | |
@@ -103,7 +108,7 @@ Tài khoản là cặp (nhà cung cấp, định danh): `(apple, sub)`, `(email,
 - Thư tiếng Việt, chứa đúng một chuỗi 6 chữ số và hạn "N phút".
 - Mã dùng một lần; mã mới thay mã cũ (mã cũ thành `otp_expired`); tối đa `OTP_MAX_ATTEMPTS` lần nhập sai mỗi mã (khoá theo mã, không khoá email: xin mã mới là thử lại được; 400 không tính lượt).
 - Thứ tự kiểm khi xác nhận: (1) định dạng sai (thân hỏng, thiếu trường, email sai, `code` không phải chuỗi 6 chữ số, kể cả số JSON hay có khoảng trắng) thì 400; (2) mã không còn dùng được (chưa từng yêu cầu, hết hạn, đã dùng, bị mã mới thay, quá số lần thử) thì 401 `otp_expired` dù gõ đúng hay sai; (3) còn dùng được mà khác mã thì 401 `otp_invalid`.
-- Giới hạn gửi theo email (chỉ lần gửi THÀNH CÔNG được đếm): giãn cách `OTP_RESEND_SECONDS` và `OTP_MAX_PER_HOUR` trong cửa sổ trượt 3600 giây. Vi phạm thì 429 `rate_limited` kèm header `Retry-After: <giây, làm tròn lên, >= 1>` (vi phạm cả hai thì lấy giá trị lớn hơn); không gửi thư, mã trước vẫn dùng được.
+- Giới hạn gửi theo email (chỉ lần gửi THÀNH CÔNG được đếm): giãn cách `OTP_RESEND_SECONDS` và `OTP_MAX_PER_HOUR` trong cửa sổ trượt 3600 giây. Vi phạm thì 429 `rate_limited` kèm header `Retry-After: <giây, làm tròn lên, >= 1>` (vi phạm cả hai thì lấy giá trị lớn hơn); không gửi thư, mã trước vẫn dùng được. Có `CLIENT_IP_HEADER` thì thêm giới hạn `OTP_MAX_PER_IP_HOUR` theo IP, cùng mã lỗi.
 - Gửi thư lỗi hay chưa cấu hình SMTP thì 503 `email_unavailable`: mã cũ giữ nguyên, không tính vào giãn cách hay giờ; gửi lại ngay khi SMTP chạy được, không cần khởi động lại. Mongo dừng thì `db_unavailable` (kiểm trước SMTP); thân sai định dạng vẫn 400.
 
 Mã lỗi mới:
