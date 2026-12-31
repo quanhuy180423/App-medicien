@@ -15,6 +15,8 @@ struct MedicineWidget: Widget {
         .configurationDisplayName("Nhắc uống thuốc")
         .description("Xem cữ thuốc hôm nay.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+        // Khối màu tràn ra tận mép.
+        .contentMarginsDisabled()
     }
 }
 
@@ -47,66 +49,130 @@ struct WidgetView: View {
     let content: WidgetContent
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.widgetContentMargins) private var margins
 
     var body: some View {
-        if family == .systemMedium, !content.rows.isEmpty { table } else { summary }
+        if family == .accessoryRectangular { lockScreen.padding(margins) } else { home }
     }
 
-    /// Cỡ nhỏ và màn hình khoá: cữ đang nêu bật.
-    private var summary: some View {
-        let tight = family == .accessoryRectangular || content.duplicate
-        return VStack(alignment: .leading, spacing: tight ? 0 : 8) {
+    /// Màn hình khoá: cữ đang nêu bật, hệ thống tự tô màu nên không có khối nền.
+    private var lockScreen: some View {
+        VStack(alignment: .leading, spacing: 0) {
             switch content.headline {
             case .dose(let row):
-                Text(row.title).font(.headline).foregroundStyle(tint(.ink)).lineLimit(1)
-                status(row).font(tight ? .headline : .title2.weight(.bold)).lineLimit(2).layoutPriority(1)
+                Text(row.title).lineLimit(1)
+                status(row).lineLimit(2).layoutPriority(1)
             case .note(let note):
-                Text(note.rawValue).font(.headline).foregroundStyle(tint(.ink))
+                Text(note.rawValue)
             }
-            if content.duplicate { warning.lineLimit(family == .accessoryRectangular ? 1 : 2).layoutPriority(2) }
+            if content.duplicate { warning.lineLimit(1).layoutPriority(2) }
         }
+        .font(.headline)
+        .foregroundStyle(tint(.ink))
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel((content.duplicate ? WidgetContent.duplicateText + ". " : "") + spokenHeadline)
     }
 
-    /// Cỡ vừa: mỗi cữ có thuốc trong ngày một hàng.
-    private var table: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(content.rows, id: \.slot) { row in
-                let featured = content.headline == .dose(row)
-                HStack {
-                    Text(row.title).foregroundStyle(tint(.ink))
-                    Spacer(minLength: 8)
-                    status(row).layoutPriority(1)
+    /// Cỡ nhỏ: khối cữ nêu bật, cảnh báo trùng là dải riêng ở đáy để không chìm vào màu khối. Cỡ vừa: thêm các cữ còn lại.
+    private var home: some View {
+        let others = family == .systemMedium ? content.rows.filter { content.headline != .dose($0) } : []
+        return HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                block
+                if content.duplicate {
+                    warning.lineLimit(2)
+                        // Lớn hơn nữa thì cảnh báo đẩy trạng thái ra khỏi khung cố định.
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 14).padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(fill(.dangerBg))
+                        .accessibilitySortPriority(1)
                 }
-                .font(.body.weight(featured ? .bold : .medium))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(featured ? Color.field : .clear, in: RoundedRectangle(cornerRadius: 10))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(row.spoken)
             }
-            if content.duplicate { warning.lineLimit(1).padding(.horizontal, 8).accessibilitySortPriority(1) }
+            if !others.isEmpty { list(others) }
         }
         .minimumScaleFactor(0.7)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
 
-    private func status(_ row: WidgetContent.Row) -> some View {
-        let (icon, color): (String, Color) = switch row.status {
-        case .notYet: ("circle", .ink2)
-        case .due, .missed: ("bell", .accent)
-        case .snoozed: ("clock", .waitAmber)
-        case .taken: ("checkmark.circle", .okGreen)
-        case .skipped: ("xmark.circle", .danger)
-        case .partial: ("circle.lefthalf.filled", .waitAmber)
+    private var block: some View {
+        let ink: Color, background: Color
+        switch content.headline {
+        case .dose(let row): (ink, background) = (look(row.status).blockInk, look(row.status).block)
+        case .note(.allTaken): (ink, background) = (.okGreen, .okGreenBg)
+        case .note: (ink, background) = (.ink, .field)
         }
-        return Text("\(Image(systemName: icon)) \(row.text)").foregroundStyle(tint(color))
+        return VStack(alignment: .leading, spacing: 4) {
+            switch content.headline {
+            case .dose(let row):
+                HStack {
+                    // Có cảnh báo thì thiếu chỗ: tên cữ thế vào chỗ hình buổi.
+                    if content.duplicate { title(row) } else { symbol(row.slot.icon) }
+                    Spacer(minLength: 4)
+                    symbol(look(row.status).icon)
+                }
+                if !content.duplicate { title(row) }
+                Spacer(minLength: 0)
+                Text(row.text).font(.title2.bold()).lineLimit(2).layoutPriority(1)
+            case .note(let note):
+                symbol(note.icon)
+                Spacer(minLength: 0)
+                Text(note.rawValue).font(.title3.bold()).lineLimit(3).layoutPriority(1)
+            }
+        }
+        // Phần còn lại trên dải cảnh báo chỉ đủ hai dòng trạng thái ở cỡ này.
+        .dynamicTypeSize(...(content.duplicate ? DynamicTypeSize.large : .xxxLarge))
+        .foregroundStyle(tint(ink))
+        .padding(.horizontal, 14)
+        .padding(.vertical, content.duplicate ? 8 : 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(fill(background))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenHeadline)
+    }
+
+    private func title(_ row: WidgetContent.Row) -> some View { Text(row.title).font(.headline).lineLimit(1) }
+
+    /// Hình giữ nguyên cỡ để nhường chỗ cho chữ khi máy đặt chữ lớn.
+    private func symbol(_ name: String) -> some View { Image(systemName: name).font(.title2.bold()).dynamicTypeSize(.large) }
+
+    private func list(_ rows: [WidgetContent.Row]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(rows, id: \.slot) { row in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(Image(systemName: row.slot.icon)) \(row.title)").font(.subheadline.bold()).foregroundStyle(tint(.ink))
+                    status(row).font(.subheadline.weight(.medium)).layoutPriority(1)
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(row.spoken)
+            }
+        }
+        // ponytail: nửa khung trên iPhone nhỏ chỉ đủ "Đã uống lúc 08:06" ở cỡ này; muốn to hơn thì phải thêm cỡ widget lớn.
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func status(_ row: WidgetContent.Row) -> some View {
+        Text("\(Image(systemName: look(row.status).icon)) \(row.text)").foregroundStyle(tint(look(row.status).ink))
+    }
+
+    /// `ink` là màu chữ trên nền widget; `block`, `blockInk` là màu khối nêu bật. Tới giờ mà chưa uống là khối đậm duy nhất.
+    private func look(_ status: DoseStatus) -> (icon: String, ink: Color, block: Color, blockInk: Color) {
+        switch status {
+        case .notYet: ("circle", .ink2, .field, .ink)
+        case .due, .missed: ("bell", .accent, .accent, .white)
+        case .snoozed: ("clock", .waitAmber, .lowBg, .lowInk)
+        case .taken: ("checkmark.circle", .okGreen, .okGreenBg, .okGreen)
+        case .skipped: ("xmark.circle", .danger, .dangerBg, .danger)
+        case .partial: ("circle.lefthalf.filled", .waitAmber, .lowBg, .lowInk)
+        }
     }
 
     private var warning: some View {
@@ -123,4 +189,26 @@ struct WidgetView: View {
 
     /// Màn hình khoá và màn hình chính nhuộm màu tự tô theo độ sáng: màu đậm của app sẽ mờ gần như mất.
     private func tint(_ color: Color) -> Color { mode == .fullColor ? color : .primary }
+    /// Ở chế độ đó nền đặc sẽ nuốt mất chữ, chỉ để một lớp mờ.
+    private func fill(_ color: Color) -> Color { mode == .fullColor ? color : .primary.opacity(0.12) }
+}
+
+private extension WidgetContent.Note {
+    var icon: String {
+        switch self {
+        case .allTaken: "checkmark.circle.fill"
+        case .dayOver, .noDoses: "moon.stars.fill"
+        case .noMeds, .openApp: "pills.fill"
+        }
+    }
+}
+
+private extension Slot {
+    var icon: String {
+        switch self {
+        case .sang: "sunrise.fill"
+        case .trua: "sun.max.fill"
+        case .toi: "moon.fill"
+        }
+    }
 }

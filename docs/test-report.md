@@ -769,3 +769,10 @@ Kiểm:
 - Máy ảo gd3fix-tmp (iOS 26.5), màn "Mua thêm thuốc": "Hộp 3 vỉ x 10 viên" ra 30, 2 hộp ra 60; "Chai 100 viên" ra 100 và hỏi theo chai; dưới 2 giây mỗi ảnh. "Không phải, đếm viên trong ảnh" hiện "Không đếm được", nút "Cộng vào" khoá. Hai ảnh vỉ cũ vẫn 13 và 8 viên. Không lưu gì vào dữ liệu demo.
 - Lỗi thấy khi thử, đã sửa: chữ in trên hộp bị đếm thành viên ("VITAMIN C 1000" ra 12). Câu hướng dẫn bảo bấm trừ khi có nhiều hộp sẽ trừ ở mọi hộp, đổi thành chụp riêng hộp uống dở.
 - Chưa kiểm: hộp thuốc thật (chữ dập nổi, giấy bóng loá, phông lạ) và camera iPhone thật; thời gian đọc lần đầu trên iPhone (lần đầu trên Mac mất khoảng 26 giây để nạp mô hình); cỡ chữ lớn nhất ở màn vỏ hộp; bấm lưu với số đọc từ hộp.
+
+# Widget kiểu khối lớn (PM, 31/12/2026)
+- 207 test lõi qua (chỉ đổi phần hiển thị, không đổi dữ liệu và chữ trạng thái); Debug và Release build được.
+- App thử ngoài dự án dùng đúng `MedicineWidget.swift`, vẽ 11 tới 12 trạng thái ở cỡ nhỏ và vừa: khung nhỏ nhất (148 pt) với chữ thường và `xxxLarge`, khung 170 pt, chế độ nhuộm màu. Không trạng thái nào bị cắt chữ, kể cả khi có cảnh báo trùng.
+- Lỗi thấy khi vẽ thử, đã sửa: chữ lớn làm trạng thái bị cắt thành "Chưa u…"; đủ ba cữ thì cảnh báo trùng bị đẩy khỏi khung.
+- Máy ảo gd3fix-tmp (iOS 26.5): hai widget trên màn hình chính hiện đúng; ghi cữ sáng thì khối đổi từ xanh đậm "Chưa uống" sang "Trưa, Cữ tới 14:45" và hàng Sáng ghi "Đã uống lúc 12:54".
+- Chưa kiểm: iPhone thật; màn hình khoá (đổi cách viết code, giữ bố cục); chế độ nhuộm màu và StandBy do hệ thống vẽ; VoiceOver.

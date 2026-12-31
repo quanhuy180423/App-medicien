@@ -379,15 +379,16 @@ Quy ước cho GĐ4..6: chữ trong ngoặc kép có trong AC (hoặc PM chốt)
 
 - "Mới uống một phần" thắng "Hoãn đến" và "Đã bỏ qua" (`status(of:)` đã xét `partial` trước; giữ đúng thứ tự đó).
 - Giờ dùng `clockHHmm` (hai chữ số). Không dùng `StatusLabel` (chữ khác AC-99).
-- Nhỏ: 3 dòng: "Sáng · 3 thuốc"* (đậm) / trạng thái (to nhất, tối đa 2 dòng) / cảnh báo nếu có. "N thuốc" = số thuốc của cữ đó.
-- Vừa: mỗi cữ có thuốc một hàng "Sáng · 3 thuốc" bên trái, trạng thái bên phải (`ViewThatFits`, hẹp thì xuống dòng dưới); hàng của cữ nêu bật có nền `Color.field` và đậm; cảnh báo ở hàng cuối. Nền widget `Color.bg`.
-- Màn khoá `accessoryRectangular`: cùng 3 dòng như cỡ nhỏ.
-- Cảnh báo trùng: `exclamationmark.triangle.fill` + "Có thể uống trùng, mở app", `Color.danger`; hiện khi BẤT KỲ cữ hôm nay có bản ghi trùng (không phụ thuộc đã bấm "Đã hiểu").
+- Nhỏ: một khối màu kín khung. Trên: hình buổi (`sunrise.fill`, `sun.max.fill`, `moon.fill`) bên trái, biểu tượng trạng thái bên phải; rồi "Sáng · 3 thuốc"*; dưới cùng là trạng thái (to nhất, tối đa 2 dòng). "N thuốc" = số thuốc của cữ đó.
+- Màu khối (chữ): `due`, `missed` `accent` (trắng, khối đậm duy nhất để nhìn từ xa biết chưa uống); `notYet` `field` (`ink`); `snoozed`, `partial` `lowBg` (`lowInk`); `taken`, "Hôm nay đã uống xong" `okGreenBg` (`okGreen`); `skipped` `dangerBg` (`danger`); các câu khác `field` (`ink`). Chế độ nhuộm màu: chữ `.primary`, khối chỉ là lớp mờ.
+- Vừa: nửa trái là khối như cỡ nhỏ, nửa phải trên nền `Color.bg` liệt kê các cữ còn lại (hình buổi + "Trưa · 2 thuốc", dưới là trạng thái). Không còn cữ nêu bật thì liệt kê đủ các cữ; chỉ có một cữ thì khối chiếm cả khung.
+- Màn khoá `accessoryRectangular`: 3 dòng chữ, không khối màu: "Sáng · 3 thuốc" / trạng thái / cảnh báo nếu có.
+- Cảnh báo trùng: `exclamationmark.triangle.fill` + "Có thể uống trùng, mở app", `Color.danger` trên dải `dangerBg` ở đáy khối (thiếu chỗ nên bỏ hình buổi); hiện khi BẤT KỲ cữ hôm nay có bản ghi trùng (không phụ thuộc đã bấm "Đã hiểu").
 - Không còn cữ nêu bật: "Hôm nay đã uống xong" hoặc "Hôm nay đã hết cữ" (chữ của TodayView); hôm nay không có cữ nào: "Hôm nay không có cữ"*. Cỡ vừa vẫn liệt kê các hàng.
 - Rỗng: "Chưa có thuốc". Không đọc được dữ liệu (dùng `loadSnapshot()`, KHÔNG dùng `snapshot()` vì nó nuốt lỗi thành rỗng), hoặc timeline đã hết hạn: "Mở app để xem". Ảnh giữ chỗ (placeholder) dùng `.redacted`, không hiện "Chưa uống".
 - Cập nhật (AC-100, 101): timeline có mốc tại mỗi giờ cữ, hạn cữ, giờ hết hoãn và nửa đêm; gọi `WidgetCenter.reloadAllTimelines()` sau mọi lần ghi (app, `DoseIntents`, đồng bộ, Cài đặt). Widget cần App Group để đọc dữ liệu (việc của Dev/Architect).
-- VoiceOver: widget nhỏ/khoá là một phần tử "Cữ Sáng, 3 thuốc, Chưa uống" (cảnh báo nếu có đọc đầu tiên); cỡ vừa mỗi hàng một phần tử.
-- Dynamic Type: kiểu chữ hệ thống, giới hạn `.dynamicTypeSize(...DynamicTypeSize.accessibility1)` vì khung cố định, thêm `minimumScaleFactor(0.7)`; thiếu chỗ thì ưu tiên cảnh báo, trạng thái, tên cữ, rồi số thuốc.
+- VoiceOver: khối nêu bật là một phần tử "Cữ Sáng, 3 thuốc, Chưa uống", cảnh báo nếu có đọc đầu tiên (màn khoá gộp chung một phần tử); cỡ vừa mỗi hàng một phần tử.
+- Dynamic Type: kiểu chữ hệ thống, `minimumScaleFactor(0.7)`, chặn cỡ vì khung cố định: khối tới `xxxLarge` (có cảnh báo thì `large`), dải cảnh báo `xLarge`, danh sách bên phải `large`; hình giữ nguyên cỡ. Thiếu chỗ thì ưu tiên cảnh báo, trạng thái, tên cữ, rồi số thuốc.
 
 ## [GĐ4] Báo cáo cho bác sĩ (AC-105..107)
 - Vị trí: tab Lịch sử, "Theo ngày", `BigButton(title: "Báo cáo cho bác sĩ", icon: "doc.text")` ở ĐẦU nội dung cuộn (trước các ngày; hiện cả khi lịch sử trống).
