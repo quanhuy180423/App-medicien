@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// Đếm viên thuốc trong vỉ từ ảnh. Thử hai cách:
 /// 1. viên có màu rõ (đỏ, vàng, xanh…) nổi trên giấy bạc thành các đốm cùng tông;
 /// 2. nếu không ra, viên trắng: vùng sáng và mịn, còn giấy bạc xám có vân, nền ngoài vỉ chạm mép khung nên bị bỏ.
@@ -14,6 +16,18 @@ public enum PillBlobs {
         let colored = blobs(colorMask(rgba, width, height), width, height, dropBorder: false)
         if colored.count >= 2 { return colored }
         return blobs(brightSmoothMask(rgba, width, height), width, height, dropBorder: true)
+    }
+
+    /// Gộp kết quả của từng vật trong ảnh (hộp chuẩn hoá). Vật không thấy đốm nào bên trong chỉ được coi là một viên rời khi
+    /// nó nhỏ và có vật khác cỡ tương đương; cả một vỉ đếm hỏng thì trả rỗng để người dùng nhập, không báo "1 viên".
+    public static func combine(_ objects: [(region: CGRect, pills: [CGRect])]) -> [CGRect] {
+        let counted = objects.filter { $0.pills.count >= 2 }.flatMap(\.pills)
+        let area = { (r: CGRect) in r.width * r.height }
+        let small = objects.filter { $0.pills.count < 2 && area($0.region) <= 0.12 }.map(\.region)
+        guard !small.isEmpty else { return counted }
+        let median = small.map(area).sorted()[small.count / 2]
+        let loose = small.filter { area($0) >= median * 0.35 && area($0) <= median * 2.5 }
+        return counted + (loose.count >= 2 ? loose : [])
     }
 
     /// Điểm có màu đậm và cùng tông với màu chiếm đa số (màu viên thuốc).

@@ -26,7 +26,7 @@ struct NewMedFlow: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Bước 2 trên 2").font(.title3).foregroundStyle(Color.ink2)
                 AdaptiveRow(alignment: .leading, spacing: 14) {
-                    MedPhoto(data: draft.photos.first, label: shownName, compact: true).frame(width: 72, height: 72)
+                    MedPhoto(data: draft.photo, label: shownName, compact: true).frame(width: 72, height: 72)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(shownName).font(.title2.weight(.bold))
                         Text("Có \(draft.count) viên").font(.title3).foregroundStyle(Color.ink2)
@@ -58,7 +58,7 @@ struct NewMedFlow: View {
         guard !saved else { return }
         saved = true
         let service = DoseService(context: modelContext)
-        let med = Medication(name: trimmedName.isEmpty ? nil : trimmedName, photo: draft.photos.first,
+        let med = Medication(name: trimmedName.isEmpty ? nil : trimmedName, photo: draft.photo,
                              slotDoses: draft.doses, totalPills: draft.count, startDate: .now, spacingMinHours: 4)
         service.addMedication(med, to: course)
         dismiss()

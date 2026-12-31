@@ -7,35 +7,24 @@ import SwiftUI
 /// Dữ liệu đang nhập của luồng "Thêm thuốc"; giữ ở ngoài để bấm "Quay lại" không mất gì.
 struct NewMedDraft {
     var name = ""
-    /// JPEG đã thu nhỏ. Khi lưu chỉ giữ ảnh đầu tiên; các vỉ sau chỉ góp vào số viên.
-    var photos: [Data] = []
-    /// Hộp viên đếm được của từng ảnh (cùng chỉ số với `photos`), chuẩn hoá 0…1 gốc trên-trái.
-    var boxes: [[CGRect]] = []
-    /// Mẹ đã tự sửa số viên bằng +/−.
-    var countEdited = false
+    /// Mỗi ảnh một vỉ; nhập tay là một vỉ không ảnh. Rỗng khi chưa chọn cách nhập.
+    var strips: [PillStrip] = []
     /// Tăng mỗi lần `reset()`: kết quả đếm của ảnh đã bỏ không được ghi vào ảnh mới.
     var generation = 0
-    var manual = false
-    var count = 0
     var packOf7 = false
     var doses: [Slot: Int] = [:]
-}
 
-extension NewMedDraft {
-    /// Số đếm của ảnh mới chỉ cộng vào tổng khi mẹ chưa tự sửa; sửa rồi thì số của mẹ được giữ nguyên.
-    mutating func absorb(detected: Int) {
-        if !countEdited { count = min(999, count + detected) }
-    }
+    var count: Int { PillStrip.total(strips, packOf7: packOf7) }
+    /// JPEG đã thu nhỏ. Khi lưu chỉ giữ ảnh đầu tiên; các vỉ sau chỉ góp vào số viên.
+    var photo: Data? { strips.first?.photo }
+    /// Đếm chưa xong thì tổng còn thiếu, chưa được đi tiếp.
+    var ready: Bool { count > 0 && !strips.contains(where: \.detecting) }
 
-    /// "Chụp lại": bỏ ảnh, số đếm và số mẹ đã sửa; quay về màn chọn nguồn ảnh.
+    /// "Chụp lại": bỏ ảnh và số viên; quay về màn chọn nguồn ảnh.
     mutating func reset() {
-        photos = []; boxes = []; count = 0; countEdited = false; manual = false
+        strips = []
+        packOf7 = false
         generation += 1
-    }
-
-    mutating func edit(by delta: Int) {
-        countEdited = true
-        count = min(999, max(0, count + delta))
     }
 }
 
@@ -68,18 +57,14 @@ struct PillCountView: View {
     @State private var showCamera = false
     @State private var addingMore = false
     @State private var loadFailed = false
-    /// Số ảnh đang được đếm.
-    @State private var counting = 0
 
     private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
-    private var chosen: Bool { !draft.photos.isEmpty || draft.manual }
-    private var step: Int { draft.packOf7 ? 7 : 1 }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if mode == .new { Text("Bước 1 trên 2").font(.title3).foregroundStyle(Color.ink2) }
-                if chosen { counter } else { chooser }
+                if draft.strips.isEmpty { chooser } else { counter }
             }
             .padding(16)
         }
@@ -122,7 +107,7 @@ struct PillCountView: View {
             PhotosPicker(selection: $pickedItem, matching: .images) {
                 ChoiceLabel(title: "Chọn ảnh có sẵn", primary: !cameraAvailable)
             }
-            Button { draft.manual = true } label: { ChoiceLabel(title: "Không chụp, nhập tay", primary: false) }
+            Button { draft.strips = [PillStrip()] } label: { ChoiceLabel(title: "Không chụp, nhập tay", primary: false) }
                 .buttonStyle(.plain)
         }
     }
@@ -131,54 +116,27 @@ struct PillCountView: View {
 
     private var counter: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let first = draft.photos.first, let image = UIImage(data: first) {
-                Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("Ảnh vỉ thuốc")
-                    .overlay { PillMarks(boxes: draft.boxes.first ?? []) }
-                    .frame(maxWidth: .infinity, maxHeight: 320)
-                    .background(Color.field)
-                    .clipShape(RoundedRectangle(cornerRadius: 24))
-                    .overlay(alignment: .bottomLeading) {
-                        Text(countLabel).font(.title3.weight(.bold)).foregroundStyle(.white)
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(Color.ink.opacity(0.75), in: Capsule()).padding(12)
-                    }
+            ForEach($draft.strips) { $strip in
+                if draft.strips.count > 1, let i = draft.strips.firstIndex(where: { $0.id == strip.id }) {
+                    Text("Vỉ thứ \(i + 1)").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+                }
+                StripEditor(strip: $strip, packOf7: draft.packOf7, total: draft.count)
             }
             Card {
+                Toggle("Thuốc gói 7 viên", isOn: $draft.packOf7)
+                    .font(.title3.weight(.semibold)).tint(Color.accent).frame(minHeight: 56)
                 if mode == .new {
                     Text("Tên thuốc").font(.title3).foregroundStyle(Color.ink2)
                     TextField("Không bắt buộc", text: $draft.name)
                         .font(.title2.weight(.semibold)).padding(16).frame(minHeight: 60)
                         .background(Color.field, in: RoundedRectangle(cornerRadius: 16))
                 }
-                Text("Số viên").font(.title3).foregroundStyle(Color.ink2)
-                HStack(spacing: 12) {
-                    StepSquare(icon: "minus", label: draft.packOf7 ? "Bớt một gói" : "Bớt một viên", enabled: draft.count > 0) {
-                        draft.edit(by: -step)
-                    }
-                    Text(countText).font(.title.weight(.bold)).frame(maxWidth: .infinity)
-                        .minimumScaleFactor(0.6).lineLimit(1)
-                    StepSquare(icon: "plus", label: draft.packOf7 ? "Thêm một gói" : "Thêm một viên", enabled: draft.count + step <= 999) {
-                        draft.edit(by: step)
-                    }
-                }
-                Toggle("Thuốc gói 7 viên", isOn: $draft.packOf7)
-                    .font(.title3.weight(.semibold)).tint(Color.accent).frame(minHeight: 56)
             }
-            if !draft.photos.isEmpty { addMoreButton }
-            BigButton(title: mode == .new ? "Tiếp tục" : "Cộng vào", action: onDone).disabled(draft.count < 1 || busy)
-            LinkButton(title: "Chụp lại") { draft.reset() }
+            if draft.photo != nil { addMoreButton }
+            Text("Tổng cộng \(draft.count) viên").font(.title.weight(.bold))
+            BigButton(title: mode == .new ? "Tiếp tục" : "Cộng vào", action: onDone).disabled(!draft.ready || busy)
+            LinkButton(title: draft.photo == nil ? "Chọn cách khác" : "Chụp lại") { draft.reset() }
         }
-    }
-
-    private var detectedTotal: Int { draft.boxes.reduce(0) { $0 + $1.count } }
-
-    private var countLabel: String {
-        if counting > 0 { return "Đang đếm…" }
-        return detectedTotal > 0 ? "Đếm được \(detectedTotal) viên" : "Không đếm được, hãy nhập số viên"
-    }
-
-    private var countText: String {
-        draft.packOf7 && draft.count % 7 == 0 ? "\(draft.count) viên (\(draft.count / 7) gói)" : "\(draft.count) viên"
     }
 
     /// Có camera thì chụp tiếp, không thì chọn thêm từ thư viện. Số đếm của ảnh thêm cộng dồn vào số viên.
@@ -207,35 +165,93 @@ struct PillCountView: View {
     private func add(_ data: Data, generation: Int) async {
         guard let jpeg = await Task.detached(operation: { downscaledJPEG(data) }).value else { loadFailed = true; return }
         guard draft.generation == generation else { return }
-        draft.photos.append(jpeg)
-        draft.boxes.append([])
-        let index = draft.photos.count - 1
-        counting += 1
-        defer { counting -= 1 }
+        let strip = PillStrip(photo: jpeg)
+        draft.strips.append(strip)
         let boxes = (try? await Task.detached { () -> [CGRect] in
             guard let cg = CGImageSourceCreateWithData(jpeg as CFData, nil).flatMap({ CGImageSourceCreateImageAtIndex($0, 0, nil) })
             else { return [] }
             return try await PillCounter.detect(in: cg)
         }.value) ?? []
         // "Chụp lại" trong lúc đang đếm thì bỏ kết quả.
-        guard draft.generation == generation, draft.boxes.indices.contains(index) else { return }
-        draft.boxes[index] = boxes
-        draft.absorb(detected: boxes.count)
+        guard let index = draft.strips.firstIndex(where: { $0.id == strip.id }) else { return }
+        draft.strips[index].finishDetecting(boxes)
     }
 }
 
-/// Vòng accent quanh từng viên. Phủ đúng lên khung ảnh đã fit nên toạ độ chuẩn hoá nhân thẳng với kích thước.
+/// Một vỉ: ảnh có khung đánh dấu (chạm để thêm, bỏ), số viên của vỉ và số vỉ giống vậy.
+private struct StripEditor: View {
+    @Binding var strip: PillStrip
+    let packOf7: Bool
+    /// Tổng của mọi vỉ, để chặn ở mức tối đa.
+    let total: Int
+
+    var body: some View {
+        if let data = strip.photo, let image = UIImage(data: data) {
+            Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("Ảnh vỉ thuốc")
+                .overlay { if !packOf7 { PillMarks(strip: $strip) } }
+                .frame(maxWidth: .infinity, maxHeight: 420)
+                .background(Color.field)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+            if !packOf7 { status }
+        }
+        Card {
+            if !packOf7 {
+                stepper(strip.photo == nil ? "Mỗi vỉ có mấy viên?" : "Vỉ này có mấy viên?", value: "\(strip.count) viên", unit: "viên",
+                        canLess: strip.count > 0, canMore: total + strip.copies <= PillStrip.maxTotal) { strip.change(by: $0) }
+                    .disabled(strip.detecting)
+            }
+            let unit = packOf7 ? "gói" : "vỉ"
+            stepper(strip.photo == nil || packOf7 ? "Có mấy \(unit)?" : "Có mấy vỉ giống vậy?", value: "\(strip.copies) \(unit)", unit: unit,
+                    canLess: strip.copies > 1, canMore: total + (packOf7 ? 7 : strip.count) <= PillStrip.maxTotal) { strip.copies += $0 }
+            if strip.photo != nil && !packOf7 {
+                Text("Tính cả vỉ trong ảnh. Vỉ đang uống dở thì chụp riêng.").font(.title3).foregroundStyle(Color.ink2)
+            }
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        if strip.detecting {
+            LoadingLine(text: "Đang đếm...")
+        } else if strip.marks.isEmpty {
+            WarningLine(text: "Không đếm được. Hãy chạm vào từng viên trên ảnh, hoặc nhập số viên.")
+        } else {
+            Text("Đã đánh dấu \(strip.marks.count) viên. Thiếu thì chạm vào viên đó, dư thì chạm vào khung để bỏ.")
+                .font(.title3.weight(.semibold))
+        }
+    }
+
+    private func stepper(_ title: String, value: String, unit: String, canLess: Bool, canMore: Bool,
+                         change: @escaping (Int) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.title3).foregroundStyle(Color.ink2)
+            HStack(spacing: 12) {
+                StepSquare(icon: "minus", label: "Bớt một \(unit)", enabled: canLess) { change(-1) }
+                Text(value).font(.title.weight(.bold)).frame(maxWidth: .infinity).minimumScaleFactor(0.6).lineLimit(1)
+                StepSquare(icon: "plus", label: "Thêm một \(unit)", enabled: canMore) { change(1) }
+            }
+        }
+    }
+}
+
+/// Khung accent quanh từng viên. Phủ đúng lên khung ảnh đã fit nên toạ độ chuẩn hoá nhân thẳng với kích thước.
+/// VoiceOver bỏ qua lớp này: nút cộng, trừ bên dưới làm được cùng việc.
 private struct PillMarks: View {
-    let boxes: [CGRect]
+    @Binding var strip: PillStrip
 
     var body: some View {
         GeometryReader { geo in
-            ForEach(boxes.indices, id: \.self) { i in
-                let r = boxes[i]
-                let d = max(r.width * geo.size.width, r.height * geo.size.height) + 6
-                Circle().stroke(Color.accent, lineWidth: 4).frame(width: d, height: d)
-                    .position(x: r.midX * geo.size.width, y: r.midY * geo.size.height)
+            ZStack {
+                Color.clear
+                ForEach(strip.marks.indices, id: \.self) { i in
+                    let r = PillStrip.outline(strip.marks[i], in: geo.size)
+                    // Viền trắng bên ngoài để thấy được trên viên hay vỉ cùng tông với màu nhấn.
+                    Capsule().stroke(.white, lineWidth: 6).overlay { Capsule().stroke(Color.accent, lineWidth: 3.5) }
+                        .frame(width: r.width, height: r.height)
+                        .position(x: r.midX, y: r.midY)
+                }
             }
+            .contentShape(Rectangle())
+            .onTapGesture { strip.tap(at: $0, in: geo.size) }
         }
         .accessibilityHidden(true)
     }

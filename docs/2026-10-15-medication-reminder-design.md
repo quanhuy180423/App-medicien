@@ -62,9 +62,9 @@ App xoay quanh một ý: mỗi cữ reo một lần cho tất cả thuốc của
 ### Chụp hình và đếm viên
 
 - Mẹ chụp vỉ thuốc hoặc trải các viên cùng loại ra rồi chụp. App đếm viên ngay trên máy, đánh dấu từng viên đếm được trên ảnh.
-- Mẹ xác nhận hoặc sửa số bằng nút cộng/trừ lớn, vì nhận diện từ ảnh không phải lúc nào cũng đúng.
-- Nhiều vỉ cùng loại: chụp thêm ảnh và cộng dồn. Thuốc gói 7 viên: nhập số gói, app nhân 7.
-- Không chụp được hoặc đếm lỗi thì vẫn nhập tay được.
+- Mẹ xác nhận hoặc sửa số, vì nhận diện từ ảnh không phải lúc nào cũng đúng: chạm vào viên bị sót để thêm, chạm vào khung sai để bỏ, hoặc dùng nút cộng/trừ lớn.
+- Nhiều vỉ giống nhau: chụp một vỉ rồi chọn số vỉ. Vỉ khác hoặc vỉ uống dở: chụp thêm ảnh, mỗi ảnh có khung đánh dấu và số riêng, app cộng dồn. Thuốc gói 7 viên: nhập số gói, app nhân 7.
+- Đếm không ra thì app nói thẳng "Không đếm được", không đoán "1 viên": đếm thiếu làm báo thức tắt sớm. Vẫn nhập tay được.
 
 ### Cữ uống
 
