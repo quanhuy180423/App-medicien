@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Một vỉ trong luồng thêm thuốc: ảnh (nil khi nhập tay), các viên đã đánh dấu và số vỉ giống hệt.
+/// Một vỉ (hoặc một hộp) trong luồng thêm thuốc: ảnh (nil khi nhập tay), các viên đã đánh dấu và số vỉ giống hệt.
 /// Đếm thiếu làm báo thức tắt sớm (hết viên là thôi nhắc), nên mọi con số đều sửa được và luôn thấy tổng.
 public struct PillStrip: Equatable, Identifiable, Sendable {
     public let id = UUID()
@@ -12,7 +12,9 @@ public struct PillStrip: Equatable, Identifiable, Sendable {
     public private(set) var detecting: Bool
     /// Hộp từng viên, chuẩn hoá 0…1 theo ảnh, gốc trên bên trái.
     public private(set) var marks: [CGRect] = []
-    /// Phần cộng/trừ bằng nút so với số viên đã đánh dấu.
+    /// Quy cách đọc được trên vỏ hộp. Có thì lấy số này thay cho số viên đánh dấu.
+    public private(set) var pack: PackLabel?
+    /// Phần cộng/trừ bằng nút so với `base`.
     private var extra = 0
     /// Số vỉ giống hệt, tính cả vỉ này.
     public var copies = 1
@@ -22,20 +24,28 @@ public struct PillStrip: Equatable, Identifiable, Sendable {
         detecting = photo != nil
     }
 
-    /// Số viên của một vỉ.
-    public var count: Int { marks.count + extra }
+    private var base: Int { pack?.pills ?? marks.count }
+    /// Số viên của một vỉ, hoặc một hộp.
+    public var count: Int { base + extra }
 
-    public mutating func finishDetecting(_ boxes: [CGRect]) {
+    public mutating func finishDetecting(_ boxes: [CGRect], pack: PackLabel? = nil) {
         marks = boxes
+        self.pack = pack
         detecting = false
     }
 
-    public mutating func change(by delta: Int) { extra = max(0, count + delta) - marks.count }
+    public mutating func change(by delta: Int) { extra = max(0, count + delta) - base }
+
+    /// Ảnh chụp vỉ mà lọt chữ trên hộp: bỏ số ghi trên hộp, quay về các viên đánh dấu.
+    public mutating func countPillsInstead() {
+        pack = nil
+        extra = 0
+    }
 
     /// Chạm lên ảnh cỡ `size`: trúng khung thì bỏ khung gần nhất, không thì thêm một viên.
     /// Đã cộng/trừ bằng nút rồi mới đánh dấu cho khớp thì số viên giữ nguyên, không tính hai lần.
     public mutating func tap(at point: CGPoint, in size: CGSize) {
-        guard !detecting, size.width > 0, size.height > 0 else { return }
+        guard !detecting, pack == nil, size.width > 0, size.height > 0 else { return }
         let distance = { (r: CGRect) in hypot(r.midX * size.width - point.x, r.midY * size.height - point.y) }
         let hit = marks.indices.filter {
             let r = Self.outline(marks[$0], in: size)

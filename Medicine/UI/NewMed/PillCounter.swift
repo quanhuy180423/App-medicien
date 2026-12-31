@@ -15,6 +15,23 @@ enum PillCounter {
         return PillBlobs.combine(regions.map { ($0, pillBoxes(in: image, region: $0)) })
     }
 
+    /// Chữ trên ảnh, đọc ngay trên máy. Rỗng khi không có chữ.
+    @concurrent
+    static func readText(in image: CGImage) async -> [TextLine] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["vi-VT", "en-US"]
+        // Sửa chính tả có thể đổi chữ số thành chữ khác.
+        request.usesLanguageCorrection = false
+        try? VNImageRequestHandler(cgImage: image).perform([request])
+        return (request.results ?? []).compactMap { line in
+            guard let string = line.topCandidates(1).first?.string else { return nil }
+            // Vision đặt gốc ở góc dưới bên trái.
+            let corners = [line.topLeft, line.topRight, line.bottomRight, line.bottomLeft].map { CGPoint(x: $0.x, y: 1 - $0.y) }
+            return TextLine(string: string, corners: corners)
+        }
+    }
+
     /// Đốm màu của viên thuốc trong `region` (chuẩn hoá), trả về hộp chuẩn hoá theo cả ảnh.
     nonisolated static func pillBoxes(in image: CGImage, region: CGRect) -> [CGRect] {
         let W = CGFloat(image.width), H = CGFloat(image.height)
