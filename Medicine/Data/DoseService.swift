@@ -29,7 +29,8 @@ final class DoseService {
         let calendar = Calendar.current
         let meds = try meds ?? openCourseMeds()
         let ids = Set(meds.map(\.id))
-        let intakes = try context.fetch(FetchDescriptor<IntakeRecord>()).compactMap { r -> Intake? in
+        let records = try context.fetch(FetchDescriptor<IntakeRecord>())
+        let intakes = records.compactMap { r -> Intake? in
             guard ids.contains(r.medID), let key = Self.key(dayID: r.dayID, slotRaw: r.slotRaw) else { return nil }
             return Intake(medID: r.medID, key: key, takenAt: r.takenAt, pills: r.pills)
         }
@@ -39,8 +40,40 @@ final class DoseService {
         }
         let skips = try Set(context.fetch(FetchDescriptor<SkipRecord>()).compactMap { Self.key(dayID: $0.dayID, slotRaw: $0.slotRaw) })
         let settings = AppSettings.load()
-        return Snapshot(meds: meds.map { $0.plan(calendar: calendar, times: settings.times) }, intakes: intakes, snoozes: snoozes, skips: skips,
-                        times: settings.times, calendar: calendar, reminder: settings.reminder)
+        var snap = Snapshot(meds: meds.map { $0.plan(calendar: calendar, times: settings.times) }, intakes: intakes, snoozes: snoozes, skips: skips,
+                            times: settings.times, calendar: calendar, reminder: settings.reminder)
+        let relief = try recentReliefDoses()
+        if !relief.isEmpty {
+            let rules = care(ReliefMed.self)
+            // Đổi tên thuốc khi cần ("Thuốc đau đầu" thành "Panadol") thì lần vừa uống vẫn phải tính theo tên mới.
+            let renamed = Dictionary(rules.map { ($0.id, $0.value.name) }, uniquingKeysWith: { a, _ in a })
+            for med in meds {
+                let who = med.person ?? ""
+                let same = relief.filter { dose in
+                    dose.value.belongs(to: who) && [dose.value.name, renamed[dose.value.medID] ?? ""].contains { sameMedicine($0, med.name ?? "") }
+                }.map(\.date)
+                guard !same.isEmpty else { continue }
+                snap.outside[med.id] = same
+                snap.relief[med.id] = try rules.filter { $0.value.belongs(to: who) && sameMedicine($0.value.name, med.name ?? "") }.map {
+                    ReliefLoad(med: $0.value, relief: same, taken: try reliefTaken($0.value, id: $0.id, now: .now))
+                }
+            }
+        }
+        if meds.contains(where: { $0.rule != nil }) {
+            let names = try medNames()
+            let people = try medPeople()
+            // Xa hơn khoảng cách lịch dài nhất thì không còn cảnh báo được gì.
+            let from = Date.now.addingTimeInterval(-Double(DayRule.everyRange.upperBound + 1) * 24 * 3600)
+            let recent = records.filter { $0.takenAt > from }
+            let today = DayStamp(.now, calendar: calendar)
+            for med in meds where med.rule != nil {
+                // Hai hàm lượng bác sĩ kê xen kẽ ngày thì không phải uống trùng.
+                let alternating = Set(meds.filter { isAlternating((med.name ?? "", med.rule), ($0.name ?? "", $0.rule), from: today) }.map(\.id))
+                let twins = recent.filter { $0.medID != med.id && people[$0.medID, default: med.person ?? ""] == med.person ?? "" && !alternating.contains($0.medID) && sameMedicine($0.medName ?? names[$0.medID] ?? "", med.name ?? "") }.map(\.takenAt)
+                if !twins.isEmpty { snap.twins[med.id] = twins }
+            }
+        }
+        return snap
     }
 
     /// false khi chưa lưu được: không ghi gì, báo thức giữ nguyên để cữ còn được nhắc.
@@ -50,13 +83,21 @@ final class DoseService {
         let unique = medIDs.filter { seen.insert($0).inserted }
         // Đọc lỗi thì không ghi: bộ lọc chống xác nhận hai lần cần đủ ghi nhận cũ.
         let snap: Snapshot
-        do { snap = try loadSnapshot() } catch { Self.log("confirm fetch failed", error); return false }
+        let names: [UUID: String]
+        do { (snap, names) = (try loadSnapshot(), try medNames()) } catch { Self.log("confirm fetch failed", error); return false }
         for id in snap.medIDsToRecord(unique, at: key) {
             guard let plan = snap.meds.first(where: { $0.id == id }) else { continue }
-            context.insert(IntakeRecord(medID: id, key: key, takenAt: at, pills: snap.pills(plan, at: key)))
+            context.insert(IntakeRecord(medID: id, key: key, takenAt: at, pills: snap.pills(plan, at: key),
+                                        medName: names[id].flatMap { $0.isEmpty ? nil : $0 }))
         }
         deleteSnoozes(key)
         deleteSkips(key) // bỏ qua cũ không còn đúng khi đã uống
+        // Một máy nhiều người: người này uống xong thì người kia vẫn được nhắc lại.
+        var after = snap
+        after.snoozes[key] = nil
+        after.skips.remove(key)
+        after.intakes += unique.map { Intake(medID: $0, key: key, takenAt: at, pills: 0) }
+        if let until = after.ringForOthers(after: key, now: at) { context.insert(DoseSnooze(key: key, until: until)) }
         do { try context.save() } catch {
             Self.log("confirm save failed", error)
             context.rollback()
@@ -89,10 +130,22 @@ final class DoseService {
         removed = removed.filter { $0.fromSync != true || !hasLocal.contains($0.medID) }
         let affected = Set(removed.map(\.medID))
         removed.forEach(context.delete)
-        if let snoozedUntil, snoozedUntil > now { context.insert(DoseSnooze(key: key, until: snoozedUntil)) }
+        // "Bỏ qua" ghi cho cả cữ: người kia đã bỏ qua mà giữ lại thì liều vừa huỷ cũng thành bỏ qua và không ai được nhắc.
+        if !removed.isEmpty { deleteSkips(key) }
+        if let snoozedUntil, snoozedUntil > now { deleteSnoozes(key); context.insert(DoseSnooze(key: key, until: snoozedUntil)) }
         do { try context.save() } catch { Self.report("undo save failed", error) }
         reopenAutoClosed(medIDs: affected, now: now)
         didChange()
+    }
+
+    /// Đợt tự đóng vì hết viên mà nay lại đủ viên: máy khác đã bấm "Đã mua thêm" trước khi máy này kịp đồng bộ.
+    /// Người dùng đã chấm điểm hoặc bấm "Bỏ qua" là đã nói xong đợt, không tự mở lại.
+    private func reopenRefilled(now: Date) {
+        let courses = ((try? context.fetch(FetchDescriptor<Course>())) ?? [])
+            .filter { $0.autoClosed && !$0.isOpen && $0.rating == nil && !$0.ratingDismissed && $0.group?.isActive == false && $0.group?.currentCourse == $0 }
+        let ids = Set(courses.flatMap(\.liveMeds).map(\.id))
+        if !ids.isEmpty { reopenAutoClosed(medIDs: ids, now: now) }
+        if courses.contains(where: \.isOpen) { didChange() }
     }
 
     private func reopenAutoClosed(medIDs: Set<UUID>, now: Date) {
@@ -115,14 +168,15 @@ final class DoseService {
     }
 
     /// Chỉ hoãn cữ còn chờ và còn lần nhắc; `stop(id:)` có thể chạy SnoozeIntent cho cữ vừa uống xong.
-    func snooze(_ key: DoseKey, from: Date = .now) {
+    /// `promised`: màn khoá đã hứa nhắc lại (bấm "Đã uống" mà không ghi được cho ai) thì nhắc thêm dù đã hết số lần.
+    func snooze(_ key: DoseKey, from: Date = .now, promised: Bool = false) {
         let snap = snapshot()
-        switch snap.status(of: key, now: from) {
+        switch snap.ringStatus(of: key, now: from) {
         case .due, .snoozed: break
         default: return
         }
         // Chuỗi nhắc đã hết: bản ghi hoãn sẽ hiện "Nhắc lại lúc …" mà không có gì reo.
-        guard snap.ringNumber(of: key, now: from) < snap.reminder.maxRings else { return }
+        guard promised || snap.ringNumber(of: key, now: from) < snap.reminder.maxRings else { return }
         deleteSnoozes(key)
         context.insert(DoseSnooze(key: key, until: from.addingTimeInterval(snap.reminder.interval)))
         didChange()
@@ -130,7 +184,7 @@ final class DoseService {
 
     /// Chỉ bỏ qua cữ còn chờ; xoá hoãn của cữ để chuỗi nhắc không chạy tiếp.
     func skip(_ key: DoseKey, at: Date = .now) {
-        switch snapshot().status(of: key, now: at) {
+        switch snapshot().ringStatus(of: key, now: at) {
         case .due, .snoozed: break
         default: return
         }
@@ -168,9 +222,10 @@ final class DoseService {
         return midnight > now ? midnight : now
     }
 
-    func createGroup(name: String, start: Date, now: Date = .now) -> Prescription {
+    func createGroup(name: String, person: String? = nil, start: Date, now: Date = .now) -> Prescription {
         let startDate = Self.startDate(start, now: now)
         let group = Prescription(name: name, startDate: startDate, createdAt: now)
+        group.person = person
         let course = Course(startDate: startDate)
         context.insert(group)
         context.insert(course)
@@ -191,6 +246,16 @@ final class DoseService {
     func rename(_ group: Prescription, to name: String) {
         group.name = name
         didChange()
+    }
+
+    func setPerson(_ group: Prescription, to person: String?) {
+        group.person = person
+        didChange()
+    }
+
+    /// Những người có nhóm thuốc hoặc sổ sức khoẻ trên máy này, chủ máy ("") trước.
+    func people() throws -> [String] {
+        People.sorted(try context.fetch(FetchDescriptor<Prescription>()).map(\.person) + context.fetch(FetchDescriptor<CareRecord>()).people)
     }
 
     /// Chỉ đổi được khi đợt chưa có lần uống nào (đọc lỗi cũng coi là đã có).
@@ -261,28 +326,54 @@ final class DoseService {
 
     /// Đợt mới của nhóm với bản sao từng thuốc của đợt gần nhất; thuốc đợt cũ giữ nguyên để lịch sử không đổi.
     /// Nhóm đang dùng thì không mở thêm đợt: trả lại đợt đang mở để không bao giờ có hai đợt mở.
-    func reuse(_ group: Prescription, doses: Int, perDay: Int, now: Date = .now) -> Course {
+    /// `perDay` nil: giữ nguyên cữ và số viên của lần trước.
+    func reuse(_ group: Prescription, doses: Int, perDay: Int?, now: Date = .now) -> Course {
         precondition(doses >= 1, "doses must be >= 1")
         if let open = group.liveCourses.first(where: \.isOpen) {
             Self.report("reuse of an active group", group.name)
             return open
         }
-        let slots = ReuseMath.slots(perDay: perDay)
+        let times = AppSettings.load().times
         let previous = group.currentCourse?.liveMeds ?? []
+        let slots = Self.reuseSlots(previous, perDay: perDay)
+        let expiries = care(MedExpiry.self)
         let course = Course(startDate: now, plannedDoses: doses)
         context.insert(course)
         course.group = group
         for old in previous {
-            let perDose = max(old.slotDoses.values.max() ?? 1, 1)
+            // Thuốc không uống mỗi ngày giữ nguyên lịch cũ: thuốc mỗi tuần mà thành 2 lần mỗi ngày là quá liều nặng.
+            let plan = old.plan(calendar: .current, times: times)
+            let perDose = max(plan.doses.values.max() ?? 1, 1)
             let med = Medication(name: old.name, photo: old.photo,
-                                 slotDoses: Dictionary(uniqueKeysWithValues: slots.map { ($0, perDose) }),
-                                 totalPills: doses * perDose, startDate: now, spacingMinHours: old.spacingMinHours)
+                                 slotDoses: old.rule == nil && perDay != nil ? Dictionary(uniqueKeysWithValues: slots.map { ($0, perDose) }) : plan.doses,
+                                 totalPills: Self.reusePills(old, doses: doses, slots: slots, keep: perDay == nil, now: now, times: times),
+                                 startDate: now, spacingMinHours: old.spacingMinHours, rule: old.rule)
             context.insert(med)
             med.course = course
             med.prescription = group
+            // Dùng lại thường là uống tiếp hộp cũ: mang hạn dùng theo.
+            if let box = expiries.first(where: { $0.id == MedExpiry.recordID(old.id) }) {
+                context.insert(CareRecord(id: MedExpiry.recordID(med.id), typeRaw: MedExpiry.type, at: now, payload: box.record.payload))
+            }
         }
         didChange()
         return course
+    }
+
+    /// Các cữ trong ngày của đợt "Dùng lại"; giữ lịch cũ thì là mọi cữ có ít nhất một thuốc.
+    static func reuseSlots(_ previous: [Medication], perDay: Int?) -> [Slot] {
+        if let perDay { return ReuseMath.slots(perDay: perDay) }
+        let used = Slot.allCases.filter { slot in previous.contains { $0.slotDoses[slot.rawValue, default: 0] >= 1 } }
+        return used.isEmpty ? Slot.allCases : used
+    }
+
+    /// Số viên cần cho đợt "Dùng lại".
+    static func reusePills(_ old: Medication, doses: Int, slots: [Slot], keep: Bool, now: Date, times: SlotTimes) -> Int {
+        let plan = old.plan(calendar: .current, times: times)
+        if old.rule == nil, !keep { return doses * max(plan.doses.values.max() ?? 1, 1) }
+        let start = DoseKey.firstStarting(atOrAfter: now, times: times, calendar: .current)
+        let last = ReuseMath.lastKey(from: start, slots: slots, doses: doses, calendar: .current)
+        return old.rule?.pills(plan.doses, from: start, through: last.day) ?? ReuseMath.pills(plan.doses, from: start, through: last)
     }
 
     private static var reportedOrphans = false
@@ -308,8 +399,38 @@ final class DoseService {
         snap.lowStockMeds(days: AppSettings.load().lowStockDays, now: now, excluding: refillFreeMedIDs())
     }
 
+    /// Tạm ngưng tới ngày `resume`; nil là uống lại ngay.
+    func pause(_ med: Medication, until resume: DayStamp?, now: Date = .now) -> Bool {
+        let times = AppSettings.load().times
+        // Hết thuốc từ trước khi ngưng: ghi lại ngay, để mua thêm lúc đang ngưng thì những ngày đó không thành "Quên".
+        if resume != nil { recordOutOfStock(med, now: now) }
+        med.pastDoses = resume.map { PastDoses.pausing(med.pastDoses, current: med.slotDoses, until: $0, now: now, calendar: .current) }
+            ?? PastDoses.resuming(med.pastDoses, current: med.slotDoses, now: now, times: times, calendar: .current)
+        do { try context.save() } catch {
+            Self.log("pause save failed", error)
+            context.rollback()
+            return false
+        }
+        didChange()
+        return true
+    }
+
+    /// true khi thuốc đã hết sạch; những ngày không có thuốc được ghi vào lịch sử lịch uống.
+    @discardableResult
+    private func recordOutOfStock(_ med: Medication, now: Date) -> Bool {
+        guard let snap = try? loadSnapshot(meds: [med]), let plan = snap.meds.first, let last = snap.ranOut(plan, now: now) else { return false }
+        med.pastDoses = PastDoses.outOfStock(med.pastDoses, current: med.slotDoses, lastTaken: last.key, now: now, times: snap.times, calendar: snap.calendar)
+        return true
+    }
+
     func restock(_ med: Medication, pills: Int) {
+        let emptied = recordOutOfStock(med, now: .now)
+        // Hộp cũ đã hết hoặc quá hạn: hạn dùng đang ghi là của hộp cũ, giữ lại sẽ báo sai cho hộp mới.
+        if let day = care(MedExpiry.self).first(where: { $0.id == MedExpiry.recordID(med.id) })?.value.day.flatMap(DayStamp.init(id:)),
+           emptied || day < DayStamp(.now, calendar: .current) { saveExpiry(nil, of: med.id) }
         med.totalPills += pills
+        // Uống hết viên cuối là đợt tự đóng: mua thêm mà không mở lại thì app im lặng không nhắc nữa.
+        reopenAutoClosed(medIDs: [med.id], now: .now)
         didChange()
     }
 
@@ -325,6 +446,7 @@ final class DoseService {
     func refreshReminders() async {
         // Không dừng sớm khi có đợt vừa đóng: intent chờ hàm này trước khi app bị treo. Lần chạy do `didChange` hẹn
         // không còn đợt nào để đóng (đợt đã đóng không mở lại), nên không lặp.
+        reopenRefilled(now: .now)
         closeFinishedCourses()
         let meds: [Medication], snap: Snapshot
         do {
@@ -333,10 +455,34 @@ final class DoseService {
         } catch { return Self.report("refresh fetch failed", error) }
         // Trước mọi `await`: intent trên báo thức có thể bị treo app ngay sau khi trả về.
         updateWidget(snap, allMeds: meds)
-        let names = Dictionary(meds.map { ($0.id, $0.shownName) }, uniquingKeysWith: { a, _ in a })
+        let names = Dictionary(meds.map { ($0.id, $0.taggedName) }, uniquingKeysWith: { a, _ in a })
         await AlarmScheduler.refresh(snap)
         await LowStockNotifier.refresh(snapshot: snap, thresholdDays: AppSettings.load().lowStockDays, names: names,
-                                       excluding: refillFreeMedIDs())
+                                       excluding: refillFreeMedIDs(), visits: care(Visit.self),
+                                       boxes: datedBoxes(snap, names: names), empty: outOfStock(snap, names: names, now: .now))
+    }
+
+    /// Thuốc đã hết sạch: của nhóm vừa tự đóng, và của nhóm còn dùng thuốc khác. Trừ thuốc "Dùng lại" (đủ đúng số viên của đợt).
+    private func outOfStock(_ snap: Snapshot, names: [UUID: String], now: Date) -> [(name: String, since: Date)] {
+        let planned = refillFreeMedIDs()
+        let closed = (try? ranOut(within: 5, now: now)).flatMap { try? loadSnapshot(meds: $0) }
+        return [snap, closed].compactMap { $0 }.flatMap { s in
+            s.meds.filter { !planned.contains($0.id) }.compactMap { med in s.ranOut(med, now: now).map { (names[med.id] ?? tr("Thuốc"), $0.takenAt) } }
+        }
+    }
+
+    /// Thuốc đang dùng và thuốc khi cần có ghi hạn dùng.
+    private func datedBoxes(_ snap: Snapshot, names: [UUID: String]) -> [(id: UUID, name: String, day: DayStamp)] {
+        let records = (try? context.fetch(FetchDescriptor<CareRecord>())) ?? [], days = records.expiries
+        let inUse = snap.meds.map { ($0.id, names[$0.id] ?? tr("Thuốc")) } + records.care(ReliefMed.self).map { ($0.id, People.tag($0.value.name, $0.value.person)) }
+        return inUse.compactMap { id, name in days[id].map { (id, name, $0) } }
+    }
+
+    /// Thuốc uống hằng ngày đã hết sạch nên đợt tự đóng, nhóm chưa dùng lại, người dùng chưa bảo là đã xong.
+    func ranOut(within days: Int, now: Date = .now) throws -> [Medication] {
+        try context.fetch(FetchDescriptor<Prescription>()).filter { !$0.isActive }.compactMap(\.currentCourse)
+            .filter { $0.autoClosed && $0.plannedDoses == nil && $0.rating == nil && !$0.ratingDismissed && $0.endDate.map { $0 > now.addingTimeInterval(-Double(days) * 86400) } == true }
+            .flatMap(\.liveMeds)
     }
 
     /// Mọi đường ghi (app, intent, đồng bộ, Cài đặt, mở app) đều qua `refreshReminders` nên chỉ cần ghi ảnh chụp ở đây.

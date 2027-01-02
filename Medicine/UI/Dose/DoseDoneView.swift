@@ -9,6 +9,8 @@ struct DoseDoneView: View {
         let at: Date
         /// Thuốc mà lần xác nhận này vừa ghi; hoàn tác chỉ xoá các ghi nhận đó.
         let medIDs: [UUID]
+        /// Người vừa uống; "" = chủ máy.
+        let who: String
         /// "Metformin 1 viên", chỉ các thuốc vừa ghi nhận.
         let items: [String]
         /// Cữ đang hoãn lúc xác nhận; hoàn tác thì hoãn lại như cũ.
@@ -16,7 +18,11 @@ struct DoseDoneView: View {
     }
 
     let summary: Summary
+    /// Người còn thuốc chưa uống ở cữ này; nil khi đã xong.
+    var next: String?
+    /// Xong, hoặc sang thuốc của `next`.
     let onFinish: () -> Void
+    var onLater: () -> Void = {}
     let onUndo: () -> Void
 
     @Environment(\.modelContext) private var modelContext
@@ -32,10 +38,10 @@ struct DoseDoneView: View {
                         .background(Color.okGreenBg, in: Circle())
                         .padding(.top, 24)
                         .accessibilityHidden(true)
-                    Text("Đã uống lúc \(hmm(summary.at))").font(.largeTitle.weight(.bold)).foregroundStyle(Color.okGreen)
-                    Text("Cữ \(key.slot.title.lowercased()): " + summary.items.joined(separator: ", "))
+                    Text(summary.who.isEmpty ? "Đã uống lúc \(hmm(summary.at))" : "\(summary.who) đã uống lúc \(hmm(summary.at))").font(.largeTitle.weight(.bold)).foregroundStyle(Color.okGreen)
+                    Text(tr("Cữ \(key.slot.title.lowercased()): ") + summary.items.joined(separator: ", "))
                         .font(.title2).multilineTextAlignment(.center)
-                    if let next = nextDose() {
+                    if next == nil, let next = nextDose() {
                         Card {
                             Text("Cữ tiếp theo").font(.title3).foregroundStyle(Color.ink2)
                             Text(next).font(.title2.weight(.bold))
@@ -45,8 +51,13 @@ struct DoseDoneView: View {
                 .padding(16)
             }
             VStack(spacing: 8) {
-                BigButton(title: "Xong", action: onFinish)
-                LinkButton(title: "Bấm nhầm, chưa uống", action: onUndo)
+                if let next {
+                    BigButton(title: tr("Tiếp: \(People.title(tr("thuốc"), of: next))"), action: onFinish)
+                    SecondaryButton(title: tr("Để sau"), action: onLater)
+                } else {
+                    BigButton(title: tr("Xong"), action: onFinish)
+                }
+                LinkButton(title: tr("Bấm nhầm, chưa uống"), action: onUndo)
             }
             .padding(.horizontal, 16)
         }
@@ -62,7 +73,7 @@ struct DoseDoneView: View {
             return "\(k.slot.title) · \(time(k))"
         }
         if let k = snap.keys(on: key.day.adding(days: 1, calendar: snap.calendar), now: now).first {
-            return "Ngày mai · \(k.slot.title) · \(time(k))"
+            return tr("Ngày mai · \(k.slot.title) · \(time(k))")
         }
         return nil
     }

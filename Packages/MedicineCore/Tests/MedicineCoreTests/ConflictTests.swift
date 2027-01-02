@@ -118,3 +118,21 @@ struct SameNameMedsTests {
         #expect(two.isDismissed(three.dismissing(dismissed)))
     }
 }
+
+struct OverlapMedsTests {
+    private let a = UUID(), b = UUID(), c = UUID()
+
+    @Test func findsSameIngredientAndNSAIDPairsOnce() {
+        let found = OverlapMeds.find([(a, "Panadol 500mg"), (b, "Hapacol"), (c, "Metformin 500mg")])
+        #expect(found.map(\.medIDs) == [[a, b]])
+        #expect(found.first?.message == "Hapacol và Panadol 500mg có cùng hoạt chất. Uống cả hai dễ quá liều. Hãy hỏi bác sĩ hoặc nhà thuốc.")
+        #expect(OverlapMeds.find([(a, "Mobic 7.5"), (b, "Voltaren")]).first?.message.contains("kháng viêm") == true)
+        // Thứ tự lưu không đổi khoá "Đã hiểu".
+        #expect(OverlapMeds.find([(b, "Hapacol"), (a, "Panadol 500mg")]).first?.id == found.first?.id)
+    }
+
+    @Test func sameNameAndUnnamedAreLeftOut() {
+        #expect(OverlapMeds.find([(a, "Panadol"), (b, " panadol "), (c, nil)]).isEmpty)
+        #expect(OverlapMeds.find([(a, "Vitamin B6"), (b, "Vitamin B12")]).isEmpty)
+    }
+}

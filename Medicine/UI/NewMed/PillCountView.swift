@@ -13,6 +13,8 @@ struct NewMedDraft {
     var generation = 0
     var packOf7 = false
     var doses: [Slot: Int] = [:]
+    /// nil = mỗi ngày.
+    var rule: DayRule?
 
     var count: Int { PillStrip.total(strips, packOf7: packOf7) }
     /// JPEG đã thu nhỏ. Khi lưu chỉ giữ ảnh đầu tiên; các vỉ sau chỉ góp vào số viên.
@@ -102,13 +104,13 @@ struct PillCountView: View {
             Text("Hộp còn nguyên thì chụp mặt hộp có ghi số viên, ví dụ “Hộp 3 vỉ x 10 viên”.")
                 .font(.title3).foregroundStyle(Color.ink2)
             if cameraAvailable {
-                Button { showCamera = true } label: { ChoiceLabel(title: "Chụp ảnh vỉ thuốc", primary: true) }
+                Button { showCamera = true } label: { ChoiceLabel(title: tr("Chụp ảnh vỉ thuốc"), primary: true) }
                     .buttonStyle(.plain)
             }
             PhotosPicker(selection: $pickedItem, matching: .images) {
-                ChoiceLabel(title: "Chọn ảnh có sẵn", primary: !cameraAvailable)
+                ChoiceLabel(title: tr("Chọn ảnh có sẵn"), primary: !cameraAvailable)
             }
-            Button { draft.strips = [PillStrip()] } label: { ChoiceLabel(title: "Không chụp, nhập tay", primary: false) }
+            Button { draft.strips = [PillStrip()] } label: { ChoiceLabel(title: tr("Không chụp, nhập tay"), primary: false) }
                 .buttonStyle(.plain)
         }
     }
@@ -135,8 +137,8 @@ struct PillCountView: View {
             }
             if draft.photo != nil { addMoreButton }
             Text("Tổng cộng \(draft.count) viên").font(.title.weight(.bold))
-            BigButton(title: mode == .new ? "Tiếp tục" : "Cộng vào", action: onDone).disabled(!draft.ready || busy)
-            LinkButton(title: draft.photo == nil ? "Chọn cách khác" : "Chụp lại") { draft.reset() }
+            BigButton(title: mode == .new ? tr("Tiếp tục") : tr("Cộng vào"), action: onDone).disabled(!draft.ready || busy)
+            LinkButton(title: draft.photo == nil ? tr("Chọn cách khác") : tr("Chụp lại")) { draft.reset() }
         }
     }
 
@@ -144,9 +146,9 @@ struct PillCountView: View {
     @ViewBuilder
     private var addMoreButton: some View {
         if cameraAvailable {
-            Button { showCamera = true } label: { ChoiceLabel(title: "Chụp thêm vỉ khác", primary: false) }.buttonStyle(.plain)
+            Button { showCamera = true } label: { ChoiceLabel(title: tr("Chụp thêm vỉ khác"), primary: false) }.buttonStyle(.plain)
         } else {
-            PhotosPicker(selection: $addItem, matching: .images) { ChoiceLabel(title: "Chụp thêm vỉ khác", primary: false) }
+            PhotosPicker(selection: $addItem, matching: .images) { ChoiceLabel(title: tr("Chụp thêm vỉ khác"), primary: false) }
         }
     }
 
@@ -206,30 +208,33 @@ private struct StripEditor: View {
         }
         Card {
             if !packOf7 {
-                stepper(strip.photo == nil ? "Mỗi vỉ có mấy viên?" : strip.pack == nil ? "Vỉ này có mấy viên?" : "\(unit.capitalized) này còn mấy viên?", value: "\(strip.count) viên", unit: "viên",
+                stepper(strip.photo == nil ? tr("Mỗi vỉ có mấy viên?") : strip.pack == nil ? tr("Vỉ này có mấy viên?") : tr("\(unitStart) này còn mấy viên?"), value: tr("\(strip.count) viên"), unit: tr("viên"),
                         canLess: strip.count > 0, canMore: total + strip.copies <= PillStrip.maxTotal) { strip.change(by: $0) }
                     .disabled(strip.detecting)
             }
-            stepper(strip.photo == nil || packOf7 ? "Có mấy \(unit)?" : "Có mấy \(unit) giống vậy?", value: "\(strip.copies) \(unit)", unit: unit,
+            stepper(strip.photo == nil || packOf7 ? tr("Có mấy \(unit)?") : tr("Có mấy \(unit) giống vậy?"), value: counted(strip.copies, unit), unit: unit,
                     canLess: strip.copies > 1, canMore: total + (packOf7 ? 7 : strip.count) <= PillStrip.maxTotal) { strip.copies += $0 }
             if strip.photo != nil && !packOf7 {
-                Text(strip.pack == nil ? "Tính cả vỉ trong ảnh. Vỉ đang uống dở thì chụp riêng."
-                    : "Thuốc bên trong đã tính rồi, không cần chụp thêm. \(unit.capitalized) đang uống dở thì "
-                    + (strip.copies == 1 ? "bấm dấu trừ cho đúng số còn lại." : "chụp riêng.")).font(.title3).foregroundStyle(Color.ink2)
+                Text(strip.pack == nil ? tr("Tính cả vỉ trong ảnh. Vỉ đang uống dở thì chụp riêng.")
+                    : strip.copies == 1 ? tr("Thuốc bên trong đã tính rồi, không cần chụp thêm. \(unitStart) đang uống dở thì bấm dấu trừ cho đúng số còn lại.")
+                    : tr("Thuốc bên trong đã tính rồi, không cần chụp thêm. \(unitStart) đang uống dở thì chụp riêng.")).font(.title3).foregroundStyle(Color.ink2)
             }
         }
     }
 
-    private var unit: String { packOf7 ? "gói" : strip.pack?.container ?? "vỉ" }
+    /// Đứng đầu câu tiếng Việt, giữa câu tiếng Anh.
+    private var unitStart: String { AppLanguage.isEnglish ? unit : unit.capitalized }
+
+    private var unit: String { packOf7 ? tr("gói") : strip.pack?.container ?? tr("vỉ") }
 
     @ViewBuilder private var status: some View {
         if strip.detecting {
-            LoadingLine(text: "Đang đếm...")
+            LoadingLine(text: tr("Đang đếm..."))
         } else if let pack = strip.pack {
             Text("Trên \(pack.container) ghi \(pack.summary). Hãy xem lại có đúng không.").font(.title3.weight(.semibold))
-            LinkButton(title: "Không phải, đếm viên trong ảnh") { strip.countPillsInstead() }
+            LinkButton(title: tr("Không phải, đếm viên trong ảnh")) { strip.countPillsInstead() }
         } else if strip.marks.isEmpty {
-            WarningLine(text: "Không đếm được. Hãy chạm vào từng viên trên ảnh, hoặc nhập số viên.")
+            WarningLine(text: tr("Không đếm được. Hãy chạm vào từng viên trên ảnh, hoặc nhập số viên."))
         } else {
             Text("Đã đánh dấu \(strip.marks.count) viên. Thiếu thì chạm vào viên đó, dư thì chạm vào khung để bỏ.")
                 .font(.title3.weight(.semibold))
@@ -241,10 +246,11 @@ private struct StripEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.title3).foregroundStyle(Color.ink2)
             HStack(spacing: 12) {
-                StepSquare(icon: "minus", label: "Bớt một \(unit)", enabled: canLess) { change(-1) }
+                StepSquare(icon: "minus", label: tr("Bớt một \(unit)"), enabled: canLess) { change(-1) }
                 Text(value).font(.title.weight(.bold)).frame(maxWidth: .infinity).minimumScaleFactor(0.6).lineLimit(1)
-                StepSquare(icon: "plus", label: "Thêm một \(unit)", enabled: canMore) { change(1) }
+                StepSquare(icon: "plus", label: tr("Thêm một \(unit)"), enabled: canMore) { change(1) }
             }
+            .buttonRepeatBehavior(.enabled) // giữ để chạy số: lọ 90 viên khỏi bấm 90 lần
         }
     }
 }
@@ -330,7 +336,7 @@ struct RestockView: View {
 
     private var content: some View {
         NavigationStack {
-            PillCountView(mode: .restock, draft: $draft, closeTitle: "Huỷ", onClose: { dismiss() }, busy: done) {
+            PillCountView(mode: .restock, draft: $draft, closeTitle: tr("Huỷ"), onClose: { dismiss() }, busy: done) {
                 guard !done else { return }
                 done = true
                 DoseService(context: modelContext).restock(med, pills: draft.count)

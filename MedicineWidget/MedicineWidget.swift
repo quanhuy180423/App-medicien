@@ -12,7 +12,7 @@ struct MedicineWidget: Widget {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .containerBackground(Color.bg, for: .widget)
         }
-        .configurationDisplayName("Nhắc uống thuốc")
+        .configurationDisplayName("DoseOnce")
         .description("Xem cữ thuốc hôm nay.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
@@ -61,7 +61,7 @@ struct WidgetView: View {
                 Text(row.title).font(.headline).foregroundStyle(tint(.ink)).lineLimit(1)
                 status(row).font(tight ? .headline : .title2.weight(.bold)).lineLimit(2).layoutPriority(1)
             case .note(let note):
-                Text(note.rawValue).font(.headline).foregroundStyle(tint(.ink))
+                Text(note.text).font(.headline).foregroundStyle(tint(.ink))
             }
             if content.duplicate { warning.lineLimit(family == .accessoryRectangular ? 1 : 2).layoutPriority(2) }
         }
@@ -117,7 +117,7 @@ struct WidgetView: View {
     private var spokenHeadline: String {
         switch content.headline {
         case .dose(let row): row.spoken
-        case .note(let note): note.rawValue
+        case .note(let note): note.text
         }
     }
 

@@ -25,7 +25,7 @@ struct RelativeScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if account.viewingToken == nil {
-                    Card { RelativesLoginPrompt(text: "Hãy đăng nhập để xem thuốc của người thân.") }
+                    Card { RelativesLoginPrompt(text: tr("Hãy đăng nhập để xem thuốc của người thân.")) }
                 } else {
                     content
                 }
@@ -34,7 +34,7 @@ struct RelativeScreen: View {
         }
         .background(Color.bg)
         .navigationTitle(link.name)
-        .textBackButton("Người thân")
+        .textBackButton(tr("Người thân"))
         .task(id: LoadKey(attempt: attempt, mode: account.mode)) { await load() }
         .onChange(of: account.mode) { phase = .loading }
         // Plus hết hạn lúc đang xem: xoá dữ liệu, về danh sách.
@@ -52,7 +52,7 @@ struct RelativeScreen: View {
         switch phase {
         case .loading:
             LoadingLine()
-            SecondaryButton(title: "Tải lại") {}.disabled(true).opacity(0.4)
+            SecondaryButton(title: tr("Tải lại")) {}.disabled(true).opacity(0.4)
         case .failed:
             WarningLine(text: relativesLoadFailed)
             reloadButton
@@ -72,7 +72,7 @@ struct RelativeScreen: View {
     }
 
     private var reloadButton: some View {
-        SecondaryButton(title: "Tải lại") {
+        SecondaryButton(title: tr("Tải lại")) {
             phase = .loading
             attempt += 1
         }
@@ -87,17 +87,21 @@ struct RelativeScreen: View {
                 WarningLine(text: message).accessibilityLabel("Cảnh báo: \(message)")
             }
         }
-        header("Hôm nay")
+        header(tr("Hôm nay"))
         if board.today.isEmpty { Text("Không có cữ thuốc nào.").font(.title3).foregroundStyle(Color.ink2) }
         ForEach(board.today) { dose in
             Card {
                 Text("\(dose.key.slot.title) · \(clockHHmm(dose.start, calendar: board.calendar))").font(.title2.weight(.bold))
-                statusRows(dose.status, board)
-                ForEach(Array(dose.medNames.enumerated()), id: \.offset) { _, name in Text(name).font(.title3) }
+                if dose.people.isEmpty { statusRows(dose.status, board); medNames(dose.medNames) }
+                ForEach(dose.people) { share in
+                    personLabel(share.who)
+                    statusRows(share.status, board)
+                    medNames(share.medNames)
+                }
             }
             .accessibilityElement(children: .combine)
         }
-        header("Thuốc sắp hết: \(board.lowStock.count)")
+        header(tr("Thuốc sắp hết: \(board.lowStock.count)"))
         if board.lowStock.isEmpty {
             Text("Không có thuốc sắp hết.").font(.title3).foregroundStyle(Color.ink2)
         } else {
@@ -108,19 +112,32 @@ struct RelativeScreen: View {
                 }
             }
         }
-        header("7 ngày gần nhất")
+        header(tr("7 ngày gần nhất"))
         ForEach(board.past) { day in
             Card {
                 Text(weekdayDayText(day.day, calendar: board.calendar)).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
                 ForEach(day.doses) { dose in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(dose.key.slot.title).font(.title3.weight(.semibold))
-                        statusRows(dose.status, board)
+                        if dose.people.isEmpty { statusRows(dose.status, board) }
+                        ForEach(dose.people) { share in
+                            personLabel(share.who)
+                            statusRows(share.status, board)
+                        }
                     }
                     .accessibilityElement(children: .combine)
                 }
             }
         }
+    }
+
+    private func medNames(_ names: [String]) -> some View {
+        ForEach(Array(names.enumerated()), id: \.offset) { _, name in Text(name).font(.title3) }
+    }
+
+    /// Chủ máy thì gọi theo tên người xem đã đặt ("Mẹ").
+    private func personLabel(_ who: String) -> some View {
+        Label(who.isEmpty ? link.name : who, systemImage: "person.fill").font(.title3.weight(.bold)).foregroundStyle(Color.accent).padding(.top, 4)
     }
 
     private func header(_ text: String) -> some View {

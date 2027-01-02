@@ -39,12 +39,13 @@ struct RootView: View {
             Tab("Hôm nay", systemImage: "calendar", value: AppTab.today) { TodayView() }
             Tab("Tủ thuốc", systemImage: "cross.case", value: AppTab.cabinet) { CabinetView() }
                 .badge(hasLowStock ? Text("") : nil)
+            Tab("Sức khoẻ", systemImage: "heart.text.square", value: AppTab.health) { HealthView() }
             Tab("Lịch sử", systemImage: "clock", value: AppTab.history) { HistoryView() }
         }
         .tint(.accent)
         .foregroundStyle(Color.ink)
         .preferredColorScheme(.light)
-        .environment(\.locale, Locale(identifier: "vi_VN"))
+        .environment(\.locale, AppLanguage.locale)
         // Chặn mở màn uống cho cữ đã đóng (quá cutoff): ghi nhận lúc này là liều cũ mà kiểm tra giãn cách không thấy.
         .onChange(of: router.presentedDose) { _, key in
             let snap = DoseService(context: modelContext).snapshot()

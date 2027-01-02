@@ -3,33 +3,55 @@ import UIKit
 
 /// Vẽ `DoctorReport` thành PDF A4 dọc bằng chữ thật. Dàn trang trước, vẽ sau để biết tổng số trang.
 enum ReportPDF {
-    static func data(_ report: DoctorReport) -> Data {
+    static func data(_ report: DoctorReport, of who: String) -> Data {
         var layout = Layout()
-        layout.paragraph("Báo cáo uống thuốc", size: 20, bold: true, gap: 8)
+        layout.paragraph(who.isEmpty ? tr("Báo cáo uống thuốc") : People.title(tr("Báo cáo uống thuốc"), of: who), size: 20, bold: true, gap: 8)
         layout.paragraph(report.period, size: 12, gap: 2)
         layout.paragraph(report.created, size: 12, gap: 10)
         layout.paragraph(report.adherence, size: 14, bold: true, gap: 16)
 
         let slots = Slot.allCases.map(\.title)
-        layout.paragraph("Thuốc đang uống", size: 14, bold: true, gap: 6, keep: 60)
+        layout.paragraph(tr("Thuốc đang uống"), size: 14, bold: true, gap: 6, keep: 60)
         if report.meds.isEmpty {
-            layout.paragraph("Chưa có thuốc", size: 12, gap: 16)
+            layout.paragraph(tr("Chưa có thuốc"), size: 12, gap: 16)
         } else {
-            layout.table(header: ["Thuốc"] + slots, widths: [335, 60, 60, 60], rows: report.meds)
+            layout.table(header: [tr("Thuốc")] + slots, widths: [335, 60, 60, 60], rows: report.meds)
         }
-        layout.paragraph("Nhật ký uống thuốc", size: 14, bold: true, gap: 6, keep: 60)
-        layout.table(header: ["Ngày"] + slots, widths: [95, 140, 140, 140], rows: report.diary)
+        layout.paragraph(tr("Nhật ký uống thuốc"), size: 14, bold: true, gap: 6, keep: 60)
+        layout.table(header: [tr("Ngày")] + slots, widths: [95, 140, 140, 140], rows: report.diary)
+        if !report.health.isEmpty {
+            layout.paragraph(tr("Sổ sức khoẻ"), size: 14, bold: true, gap: 6, keep: 60)
+            if let pressure = report.pressure { layout.paragraph(pressure, size: 12, gap: 6, keep: 60) }
+            layout.table(header: [tr("Ngày giờ"), tr("Loại"), tr("Kết quả")], widths: [125, 110, 280], rows: report.health)
+        }
 
+        return render(layout, title: tr("Báo cáo uống thuốc"), footer: tr("Chỉ ghi lại việc uống thuốc, không phải lời khuyên y tế."))
+    }
+
+    /// Tờ lịch chữ to để dán tường. Chỉ ghi tên khi là thuốc của người khác chủ máy, để hai tờ không bị lẫn.
+    static func data(_ schedule: WallSchedule, of who: String, now: Date) -> Data {
+        var layout = Layout()
+        layout.paragraph(who.isEmpty ? tr("Lịch uống thuốc") : People.title(tr("Lịch uống thuốc"), of: who), size: 34, bold: true, gap: 4)
+        layout.paragraph(tr("In ngày \(dmy(now)). Đổi thuốc hay đổi giờ thì in tờ mới, bỏ tờ này."), size: 16, gap: 20)
+        for section in schedule.sections {
+            layout.paragraph(section.title, size: 28, bold: true, gap: 6, keep: 40)
+            for line in section.lines { layout.paragraph("• " + line, size: 22, gap: 8) }
+            layout.y += 16
+        }
+        return render(layout, title: tr("Lịch uống thuốc"), footer: tr("Làm theo toa của bác sĩ khi tờ này khác với toa."))
+    }
+
+    private static func render(_ layout: Layout, title: String, footer: String) -> Data {
         let format = UIGraphicsPDFRendererFormat()
-        format.documentInfo = [kCGPDFContextTitle as String: "Báo cáo uống thuốc"]
+        format.documentInfo = [kCGPDFContextTitle as String: title]
         return UIGraphicsPDFRenderer(bounds: Layout.page, format: format).pdfData { context in
             for (i, page) in layout.pages.enumerated() {
                 context.beginPage()
                 page.forEach { $0() }
                 let y = Layout.page.height - Layout.margin - 14
-                Layout.text("Chỉ ghi lại việc uống thuốc, không phải lời khuyên y tế.", size: 11)
+                Layout.text(footer, size: 11)
                     .draw(at: CGPoint(x: Layout.margin, y: y))
-                let number = Layout.text("Trang \(i + 1)/\(layout.pages.count)", size: 11)
+                let number = Layout.text(tr("Trang \(i + 1)/\(layout.pages.count)"), size: 11)
                 number.draw(at: CGPoint(x: Layout.page.width - Layout.margin - number.size().width, y: y))
             }
         }

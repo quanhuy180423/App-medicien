@@ -13,6 +13,9 @@ struct CabinetView: View {
     @AppStorage("appSettings") private var settingsBlob: Data?
     @State private var path: [GroupRoute] = []
     @State private var creating = false
+    @State private var shopping = false
+    @State private var printFailed = false
+    @State private var choosingPrint = false
 
     var body: some View {
         _ = (meds.count, courses.count, records.count, settingsBlob)
@@ -30,7 +33,7 @@ struct CabinetView: View {
                     if active.isEmpty {
                         VStack(spacing: 20) {
                             Text("Chưa có nhóm thuốc nào").font(.title2).foregroundStyle(Color.ink2)
-                            BigButton(title: "Tạo nhóm mới") { creating = true }
+                            BigButton(title: tr("Tạo nhóm mới")) { creating = true }
                         }
                         .padding(.top, 40)
                     }
@@ -39,6 +42,16 @@ struct CabinetView: View {
                             groupCard(group, snap: snap, now: now, lowIDs: lowIDs)
                         }
                         .buttonStyle(.plain)
+                    }
+                    if !meds.isEmpty { SecondaryButton(title: tr("Danh sách mua thuốc"), icon: "cart") { shopping = true } }
+                    if !active.isEmpty {
+                        SecondaryButton(title: tr("In lịch uống thuốc"), icon: "printer") {
+                            if people(active).count > 1 { choosingPrint = true } else { printSchedule(people(active).first ?? "") }
+                        }
+                        // Gắn vào nút, không gắn vào cả màn: iOS 26 hiện ô hỏi ngay chỗ gắn.
+                        .confirmationDialog("In lịch của ai?", isPresented: $choosingPrint, titleVisibility: .visible) {
+                            ForEach(people(active), id: \.self) { who in Button(People.label(who)) { printSchedule(who) } }
+                        }
                     }
                 }
                 .padding(16)
@@ -61,9 +74,27 @@ struct CabinetView: View {
                 }
             }
             .navigationDestination(for: GroupRoute.self) { GroupDetailView(group: $0.group, startAdding: $0.startAdding) }
+            .alert("Chưa tạo được tờ lịch", isPresented: $printFailed) { Button("Đóng", role: .cancel) {} } message: { Text("Hãy thử lại.") }
+            .sheet(isPresented: $shopping) { ShoppingListView() }
             .sheet(isPresented: $creating) {
                 NewGroupView { path.append(GroupRoute(group: $0, startAdding: true)) }
             }
+        }
+    }
+
+    private func people(_ groups: [Prescription]) -> [String] { People.sorted(groups.map(\.person)) }
+
+    /// Mỗi người một tờ: dán chung dễ uống nhầm. Đọc lỗi thì báo, không in tờ thiếu thuốc.
+    private func printSchedule(_ who: String) {
+        do {
+            let service = DoseService(context: modelContext), snap = try service.loadSnapshot().of(who)
+            let names = Dictionary(meds.filter { !$0.isGone }.map { ($0.id, $0.shownName) }, uniquingKeysWith: { a, _ in a })
+            let sheet = WallSchedule(snap, names: names, relief: service.care(ReliefMed.self).map(\.value).filter { $0.belongs(to: who) },
+                                     courseOnly: service.refillFreeMedIDs(), now: .now)
+            printFailed = !ReportFile.share(try ReportFile.write(ReportPDF.data(sheet, of: who, now: .now), name: tr("lich-uong-thuoc") + ".pdf"))
+        } catch {
+            DoseService.log("schedule print failed", error)
+            printFailed = true
         }
     }
 
@@ -77,6 +108,7 @@ struct CabinetView: View {
         let covered = course.liveMeds.compactMap { snap.lastCoveredDay($0.plan(calendar: snap.calendar, times: snap.times), now: now) }.max()
         return Card {
             Text(group.name).font(.title.weight(.bold))
+            if let person = group.person { Text(People.title(tr("Thuốc"), of: person)).font(.title3.weight(.bold)).foregroundStyle(Color.accent) }
             Text("\(course.liveMeds.count) loại thuốc · bắt đầu \(dayText(DayStamp(course.startDate, calendar: snap.calendar)))")
                 .font(.title3).foregroundStyle(Color.ink2)
             HStack(spacing: 8) {

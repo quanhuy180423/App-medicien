@@ -1,0 +1,30 @@
+{
+  "sourceLanguage": "vi",
+  "strings": {
+    "Hôm nay uống thuốc chưa ${applicationName}": {
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Did I take my medicine today in ${applicationName}",
+              "Check my medicine in ${applicationName}",
+              "${applicationName} did I take my medicine"
+            ]
+          }
+        },
+        "vi": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Hôm nay uống thuốc chưa ${applicationName}",
+              "${applicationName} hôm nay uống thuốc chưa",
+              "Kiểm tra thuốc bằng ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

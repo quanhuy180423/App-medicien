@@ -32,6 +32,14 @@ public enum ReuseMath {
         return perDay == 2 ? [.sang, .toi] : [.sang, .trua, .toi]
     }
 
+    /// Số viên để uống đủ mọi cữ của thuốc từ `start` đến hết `last`.
+    public static func pills(_ doses: [Slot: Int], from start: DoseKey, through last: DoseKey) -> Int {
+        guard start <= last else { return 0 }
+        return (start.day.ordinal...last.day.ordinal).reduce(0) { sum, day in
+            sum + doses.filter { (start...last).contains(DoseKey(day: DayStamp(ordinal: day), slot: $0.key)) }.reduce(0) { $0 + max($1.value, 0) }
+        }
+    }
+
     public static func doses(days: Int, perDay: Int) -> Int { days * perDay }
 
     public static func days(doses: Int, perDay: Int) -> Int { (doses + perDay - 1) / perDay }

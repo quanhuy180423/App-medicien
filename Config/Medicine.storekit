@@ -10,7 +10,7 @@
     {
       "id" : "21500001",
       "localizations" : [],
-      "name" : "Medicine Plus",
+      "name" : "DoseOnce Plus",
       "subscriptions" : [
         {
           "adHocOffers" : [],
@@ -21,7 +21,8 @@
           "internalID" : "6750000001",
           "introductoryOffer" : null,
           "localizations" : [
-            { "description" : "Theo dõi người thân, báo cáo 90 ngày", "displayName" : "Gói tháng", "locale" : "vi" }
+            { "description" : "Theo dõi người thân, báo cáo 90 ngày", "displayName" : "Gói tháng", "locale" : "vi" },
+            { "description" : "Family view, 90-day reports", "displayName" : "Monthly plan", "locale" : "en_US" }
           ],
           "productID" : "huytrinh.Medicine.plus.monthly",
           "recurringSubscriptionPeriod" : "P1M",
@@ -42,7 +43,8 @@
             "subscriptionPeriod" : "P1W"
           },
           "localizations" : [
-            { "description" : "Theo dõi người thân, báo cáo 90 ngày", "displayName" : "Gói năm", "locale" : "vi" }
+            { "description" : "Theo dõi người thân, báo cáo 90 ngày", "displayName" : "Gói năm", "locale" : "vi" },
+            { "description" : "Family view, 90-day reports", "displayName" : "Yearly plan", "locale" : "en_US" }
           ],
           "productID" : "huytrinh.Medicine.plus.yearly",
           "recurringSubscriptionPeriod" : "P1Y",

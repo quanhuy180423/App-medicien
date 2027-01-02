@@ -22,6 +22,7 @@ struct GroupDetailView: View {
     @State private var adding: Bool
     @State private var restocking: Medication?
     @State private var renaming = false
+    @State private var changingPerson = false
     @State private var newName = ""
     @State private var changingStart = false
     @State private var newStart = Date.now
@@ -65,8 +66,9 @@ struct GroupDetailView: View {
                 }
                 Text("Tạo ngày \(dmy(group.createdAt)) · Bắt đầu \(dmy(course?.startDate ?? group.startDate))")
                     .font(.title3).foregroundStyle(Color.ink2)
+                LinkButton(title: tr("\(People.title(tr("Thuốc"), of: group.person ?? "")) · Đổi người")) { changingPerson = true }
                 if let course, group.isActive, !hasIntakes {
-                    LinkButton(title: "Đổi ngày bắt đầu") { newStart = max(course.startDate, .now); changingStart = true }
+                    LinkButton(title: tr("Đổi ngày bắt đầu")) { newStart = max(course.startDate, .now); changingStart = true }
                 }
                 if courseMeds.isEmpty {
                     Text("Nhóm này chưa có thuốc").font(.title2).foregroundStyle(Color.ink2).padding(.vertical, 12)
@@ -74,10 +76,10 @@ struct GroupDetailView: View {
                 ForEach(courseMeds) { med in
                     MedCard(med: med, snap: snap, now: now, low: lowIDs.contains(med.id)) { restocking = med }
                 }
-                if group.isActive { BigButton(title: "+ Thêm thuốc") { adding = true } }
+                if group.isActive { BigButton(title: tr("+ Thêm thuốc")) { adding = true } }
                 if group.isActive {
-                    SecondaryButton(title: "Hết bệnh") { ending = .cured }
-                    LinkButton(title: "Ngưng thuốc") { ending = .stopped }
+                    SecondaryButton(title: tr("Hết bệnh")) { ending = .cured }
+                    LinkButton(title: tr("button.stop", "Ngưng thuốc")) { ending = .stopped }
                 }
             }
             .padding(16)
@@ -96,11 +98,12 @@ struct GroupDetailView: View {
         // Hộp thoại (không phải confirmationDialog): iOS 26 hiện confirmationDialog dạng popover không có nút "Huỷ" nhìn thấy.
         .alert(confirmText(ending ?? .cured), isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }), presenting: ending) { reason in
             Button("Huỷ", role: .cancel) {}
-            Button(reason == .stopped ? "Ngưng thuốc" : "Cất vào Lịch sử") {
+            Button(reason == .stopped ? tr("button.stop", "Ngưng thuốc") : tr("Cất vào Lịch sử")) {
                 if let course = group.currentCourse { end(course, reason) }
             }
         }
         .sheet(item: $restocking) { RestockView(med: $0) }
+        .sheet(isPresented: $changingPerson) { PersonSheet(group: group) }
         .fullScreenCover(isPresented: $adding) {
             if let course = group.currentCourse { NewMedFlow(course: course) }
         }
@@ -129,7 +132,7 @@ struct GroupDetailView: View {
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2) // xem NewGroupView
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                BigButton(title: "Lưu") {
+                BigButton(title: tr("Lưu")) {
                     changingStart = false
                     if let course = group.currentCourse,
                        !DoseService(context: modelContext).setStart(course, to: newStart) { startRefused = true }
@@ -150,7 +153,7 @@ struct GroupDetailView: View {
     }
 
     private func confirmText(_ reason: CourseEnd) -> String {
-        reason == .cured ? "Đã khỏi bệnh, cất nhóm \(group.name) vào Lịch sử?" : "Ngưng uống nhóm \(group.name) và cất vào Lịch sử?"
+        reason == .cured ? tr("Đã khỏi bệnh, cất nhóm \(group.name) vào Lịch sử?") : tr("Ngưng uống nhóm \(group.name) và cất vào Lịch sử?")
     }
 
     /// Đóng đợt rồi mở Chấm điểm ở gốc (Chi tiết nhóm tự quay về khi nhóm không còn đang dùng); đợt chưa bắt đầu thì không chấm.
