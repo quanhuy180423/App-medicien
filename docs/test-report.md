@@ -784,6 +784,7 @@ Kiểm:
 - Lỗi thấy khi thử, đã sửa: ở lần nhắc cuối, màn uống chỉ có "Đã uống" và "Bỏ qua cữ này", nên chạm nhầm widget là không có đường lui.
 - Cỡ lớn hiện đúng trong thư viện tiện ích của iOS. Đổi widget cỡ vừa đang có sang cỡ lớn trên màn hình chính thì hai lần đều không đổi, chưa rõ do máy ảo, do trang hết chỗ hay do widget.
 - Chưa kiểm: iPhone thật; cỡ lớn đặt trên màn hình chính; dòng cạnh ngày giờ trên màn hình khoá; VoiceOver.
+- Ghép với `main` (DoseOnce, tiếng Anh, nhiều người, 02/01/2027): 326 test lõi qua, Debug và Release build được. Máy ảo: cỡ nhỏ và vừa hiện đúng, vừa khung ở cả hai thứ tiếng; chạm widget khi cữ sáng chưa uống mở màn uống tiếng Anh, "Close without recording" không ghi gì. Chưa xem cỡ lớn bằng tiếng Anh.
 
 # GĐ8: Sổ sức khoẻ và lịch uống không phải mỗi ngày (31/12/2026)
 - 241 test lõi, 56 test API và 2 test đơn vị backend qua; Debug và Release build được; bản Release không chứa chuỗi của dữ liệu mẫu và đăng nhập thử. Máy ảo gd3fix-tmp (iOS 26.5).
