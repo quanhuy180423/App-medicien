@@ -778,6 +778,7 @@ Kiểm:
 - Lỗi thấy khi thử, đã sửa: hai loại thuốc trong một câu bị gộp làm một; liều đổi giữa đợt không được báo; câu không hiểu vẫn bấm "Đúng rồi" được.
 - Chưa kiểm: nói thật qua micro (cả trên máy ảo lẫn iPhone), kể cả bấm "Nói xong", nghỉ giữa câu, và bị cuộc gọi hay báo thức chen vào; giọng người lớn tuổi và giọng vùng miền; iPhone có sẵn bộ tiếng Việt trên máy hay không; đồng bộ ô lời dặn giữa hai máy.
 - Giới hạn: chọn "Đủ 3 ngày" thì viên dư không nằm trong Tủ thuốc, và thuốc đợt ngắn vẫn báo "sắp hết". Lời dặn chưa hiện trên màn khoá.
+- Ghép với `main` (DoseOnce, tiếng Anh, lịch cách ngày, 02/01/2027): 342 test lõi qua, Debug và Release build được. Máy ảo, gõ thay cho nói: "Thuốc ho uống 3 ngày, sáng 1 viên, tối 1 viên, sau ăn" với 10 viên, chọn "Đủ 3 ngày" thì lưu 6 viên kèm lời dặn; 9 thuốc có sẵn còn đủ. Tiếng Anh: không có nút "Nói cách uống" vì bộ hiểu câu chưa biết tiếng Anh.
 
 # GĐ8: Sổ sức khoẻ và lịch uống không phải mỗi ngày (31/12/2026)
 - 241 test lõi, 56 test API và 2 test đơn vị backend qua; Debug và Release build được; bản Release không chứa chuỗi của dữ liệu mẫu và đăng nhập thử. Máy ảo gd3fix-tmp (iOS 26.5).
