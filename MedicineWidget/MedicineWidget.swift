@@ -12,7 +12,7 @@ struct MedicineWidget: Widget {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .containerBackground(Color.bg, for: .widget)
         }
-        .configurationDisplayName("Nhắc uống thuốc")
+        .configurationDisplayName("DoseOnce")
         .description("Xem cữ thuốc hôm nay.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
         // Khối màu tràn ra tận mép.
@@ -63,7 +63,7 @@ struct WidgetView: View {
                 Text(row.title).lineLimit(1)
                 status(row).lineLimit(2).layoutPriority(1)
             case .note(let note):
-                Text(note.rawValue)
+                Text(note.text)
             }
             if content.duplicate { warning.lineLimit(1).layoutPriority(2) }
         }
@@ -120,7 +120,7 @@ struct WidgetView: View {
             case .note(let note):
                 symbol(note.icon)
                 Spacer(minLength: 0)
-                Text(note.rawValue).font(.title3.bold()).lineLimit(3).layoutPriority(1)
+                Text(note.text).font(.title3.bold()).lineLimit(3).layoutPriority(1)
             }
         }
         // Phần còn lại trên dải cảnh báo chỉ đủ hai dòng trạng thái ở cỡ này.
@@ -183,7 +183,7 @@ struct WidgetView: View {
     private var spokenHeadline: String {
         switch content.headline {
         case .dose(let row): row.spoken
-        case .note(let note): note.rawValue
+        case .note(let note): note.text
         }
     }
 

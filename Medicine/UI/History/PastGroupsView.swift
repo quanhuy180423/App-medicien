@@ -1,3 +1,4 @@
+import MedicineCore
 import SwiftData
 import SwiftUI
 
@@ -49,7 +50,7 @@ struct PastGroupsView: View {
 
         var title: String {
             switch self {
-            case .all: "Tất cả"
+            case .all: tr("Tất cả")
             case .cured: CourseEnd.cured.title
             case .stopped: CourseEnd.stopped.title
             }

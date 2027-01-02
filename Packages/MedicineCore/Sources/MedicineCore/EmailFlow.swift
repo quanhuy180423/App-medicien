@@ -84,18 +84,18 @@ public struct EmailFlow: Equatable, Sendable {
 
 /// Chữ hiển thị của luồng Email (nguyên văn design.md [GĐ3]).
 public enum EmailText {
-    public static let invalidEmail = "Email chưa đúng. Hãy kiểm tra lại."
-    public static let invalidCode = "Mã chưa đúng. Hãy kiểm tra lại."
-    public static let expiredCode = "Mã đã hết hạn hoặc không còn dùng được. Hãy bấm Gửi lại mã."
-    public static let sendFailed = "Chưa gửi được mã. Hãy kiểm tra kết nối rồi thử lại."
-    public static let verifyFailed = "Chưa xác nhận được. Hãy kiểm tra kết nối rồi thử lại."
-    public static let tooMany = "Bạn thử quá nhiều lần. Hãy đợi một lúc rồi thử lại."
-    public static let resent = "Đã gửi mã mới."
+    public static let invalidEmail = tr("Email chưa đúng. Hãy kiểm tra lại.")
+    public static let invalidCode = tr("Mã chưa đúng. Hãy kiểm tra lại.")
+    public static let expiredCode = tr("Mã đã hết hạn hoặc không còn dùng được. Hãy bấm Gửi lại mã.")
+    public static let sendFailed = tr("Chưa gửi được mã. Hãy kiểm tra kết nối rồi thử lại.")
+    public static let verifyFailed = tr("Chưa xác nhận được. Hãy kiểm tra kết nối rồi thử lại.")
+    public static let tooMany = tr("Bạn thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.")
+    public static let resent = tr("Đã gửi mã mới.")
 
     /// `Retry-After` <= 90 giây thì tính giây, lớn hơn thì tính phút làm tròn lên (AC-75).
     public static func retryHint(seconds: Int) -> String {
         let s = max(1, seconds)
-        return s <= 90 ? "Thử lại sau \(s) giây." : "Thử lại sau khoảng \((s + 59) / 60) phút."
+        return s <= 90 ? tr("Thử lại sau \(s) giây.") : tr("Thử lại sau khoảng \((s + 59) / 60) phút.")
     }
 }
 

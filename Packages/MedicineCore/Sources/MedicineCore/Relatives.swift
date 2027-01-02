@@ -15,6 +15,8 @@ public struct RelativeData: Decodable, Sendable {
         var pastDoses: [PastDoses]?
         /// Chỉ có ở thuốc của đợt "Dùng lại".
         var plannedDoses: Int?
+        /// Vắng hoặc rỗng = chủ máy.
+        var person: String?
     }
     struct Taken: Decodable, Sendable {
         var medID: UUID
@@ -53,7 +55,7 @@ public enum RelativeStatus: Equatable, Sendable {
     /// Máy mẹ chưa đồng bộ kể từ giờ cữ: không kết luận gì về việc uống.
     case noNews(since: Date)
 
-    public static let askFirst = "Hãy hỏi trước khi nhắc uống, tránh uống trùng."
+    public static let askFirst = tr("Hãy hỏi trước khi nhắc uống, tránh uống trùng.")
 
     public var needsAsking: Bool {
         switch self {
@@ -70,7 +72,16 @@ public struct RelativeBoard: Sendable {
         public let start: Date
         public let status: RelativeStatus
         public let medNames: [String]
+        /// Trống khi cữ chỉ có thuốc của chủ máy; "" là chủ máy.
+        public let people: [Share]
         public var id: DoseKey { key }
+    }
+    /// Phần của một người trong cữ chung.
+    public struct Share: Identifiable, Sendable {
+        public let who: String
+        public let status: RelativeStatus
+        public let medNames: [String]
+        public var id: String { who }
     }
     public struct Day: Identifiable, Sendable {
         public let day: DayStamp
@@ -110,13 +121,13 @@ public struct RelativeBoard: Sendable {
             let index = position[med.courseID, default: 0]
             position[med.courseID] = index + 1
             let name = (med.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            names[med.id] = name.isEmpty ? "Thuốc \(index + 1)" : name
+            names[med.id] = name.isEmpty ? tr("Thuốc \(index + 1)") : name
         }
         // Số viên đã trừ phần uống trước cửa sổ; màn xem không cảnh báo giãn cách.
         func plan(_ m: RelativeData.Med) -> MedPlan {
             MedPlan(id: m.id, slotDoses: m.slotDoses, past: m.pastDoses ?? [],
                     totalPills: max(m.totalPills, 0) - (m.pillsTakenBefore ?? 0), startDate: m.startDate, endDate: m.endDate,
-                    spacing: .off, calendar: calendar, times: times)
+                    spacing: .off, person: m.person.flatMap { People.clean($0) }, calendar: calendar, times: times)
         }
         func key(_ dayID: String, _ slotRaw: String) -> DoseKey? {
             guard let day = DayStamp(id: dayID), let slot = Slot(rawValue: slotRaw) else { return nil }
@@ -138,17 +149,22 @@ public struct RelativeBoard: Sendable {
 
         func doses(_ snap: Snapshot, on day: DayStamp) -> [Dose] {
             snap.keys(on: day, now: now).compactMap { key in
-                guard let status = snap.status(of: key, now: now) else { return nil }
                 let start = key.start(times: times, calendar: calendar)
-                let shown: RelativeStatus = switch status {
-                case .taken(let at): .taken(at: at)
-                case .partial(let taken, let of): .partial(taken: taken, of: of)
-                case .skipped: .skipped
-                case .notYet: .upcoming(at: start)
-                case .due, .snoozed, .missed: syncedAt > start ? .notRecorded(asOf: syncedAt) : .noNews(since: syncedAt)
+                func part(_ snap: Snapshot) -> (RelativeStatus, [String])? {
+                    guard let status = snap.status(of: key, now: now) else { return nil }
+                    let shown: RelativeStatus = switch status {
+                    case .taken(let at): .taken(at: at)
+                    case .partial(let taken, let of): .partial(taken: taken, of: of)
+                    case .skipped: .skipped
+                    case .notYet: .upcoming(at: start)
+                    case .due, .snoozed, .missed: syncedAt > start ? .notRecorded(asOf: syncedAt) : .noNews(since: syncedAt)
+                    }
+                    return (shown, snap.scheduledMeds(at: key, now: now).compactMap { names[$0.id] })
                 }
-                return Dose(key: key, start: start, status: shown,
-                            medNames: snap.scheduledMeds(at: key, now: now).compactMap { names[$0.id] })
+                guard let (status, medNames) = part(snap) else { return nil }
+                let people = snap.people(at: key, now: now)
+                return Dose(key: key, start: start, status: status, medNames: medNames,
+                            people: people == [""] ? [] : people.compactMap { who in part(snap.of(who)).map { Share(who: who, status: $0.0, medNames: $0.1) } })
             }
         }
 
@@ -163,13 +179,14 @@ public struct RelativeBoard: Sendable {
             return found.isEmpty ? nil : Day(day: past, doses: found)
         }
         let refillFree = Set(data.meds.filter { $0.plannedDoses != nil }.map(\.id))
+        let tagged = names.merging(all.meds.compactMap { m in names[m.id].map { (m.id, People.tag($0, m.person)) } }) { $1 }
         lowStock = open.lowStockMeds(days: Self.lowStockDays, now: now, excluding: refillFree).compactMap { med in
             let days = open.daysCovered(med, now: now)
-            guard let name = names[med.id] else { return nil }
-            return LowStock(id: med.id, text: days == 0 ? "\(name) đã hết thuốc" : "\(name) chỉ còn đủ \(days) ngày")
+            guard let name = tagged[med.id] else { return nil }
+            return LowStock(id: med.id, text: days == 0 ? tr("\(name) đã hết thuốc") : tr("\(name) chỉ còn đủ \(days) ngày"))
         }
         duplicates = DuplicateDose.find(all.intakes, day: day).compactMap { d in
-            names[d.medID].map { "\($0) cữ \(d.key.slot.title): Có thể đã uống trùng" }
+            tagged[d.medID].map { tr("\($0) cữ \(d.key.slot.title): Có thể đã uống trùng") }
         }
     }
 
@@ -177,17 +194,17 @@ public struct RelativeBoard: Sendable {
     public func stamp(_ date: Date) -> String {
         let time = clockHHmm(date, calendar: calendar)
         let day = DayStamp(date, calendar: calendar)
-        return day == DayStamp(now, calendar: calendar) ? time : "\(time) ngày \(day.day)/\(day.month)"
+        return day == DayStamp(now, calendar: calendar) ? time : tr("\(time) ngày \(day.dm)")
     }
 
     public func text(_ status: RelativeStatus) -> String {
         switch status {
-        case .taken(let at): "Đã uống lúc \(stamp(at))"
-        case .partial(let taken, let of): "Đã uống \(taken) trên \(of) loại"
-        case .skipped: "Bỏ qua"
-        case .upcoming(let at): "Cữ tới \(stamp(at))"
-        case .notRecorded(let at): "Chưa ghi uống (tính đến \(stamp(at)))"
-        case .noNews(let at): "Chưa có tin mới từ \(stamp(at))"
+        case .taken(let at): tr("Đã uống lúc \(stamp(at))")
+        case .partial(let taken, let of): tr("Đã uống \(taken) trên \(of) loại")
+        case .skipped: tr("Bỏ qua")
+        case .upcoming(let at): tr("Cữ tới \(stamp(at))")
+        case .notRecorded(let at): tr("Chưa ghi uống (tính đến \(stamp(at)))")
+        case .noNews(let at): tr("Chưa có tin mới từ \(stamp(at))")
         }
     }
 
@@ -217,10 +234,10 @@ public enum InviteText {
     public static func expiry(secondsLeft: TimeInterval) -> String? {
         let s = Int(secondsLeft.rounded(.up))
         guard s > 0 else { return nil }
-        return s < 60 ? "Hết hạn sau \(s) giây" : "Hết hạn sau \((s + 59) / 60) phút"
+        return s < 60 ? tr("Hết hạn sau \(s) giây") : tr("Hết hạn sau \((s + 59) / 60) phút")
     }
 
     public static func share(code: String) -> String {
-        "Mã mời xem thuốc: \(code). Mã dùng được một lần, trong 15 phút."
+        tr("Mã mời xem thuốc: \(code). Mã dùng được một lần, trong 15 phút.")
     }
 }

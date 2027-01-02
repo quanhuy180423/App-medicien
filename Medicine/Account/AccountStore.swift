@@ -122,7 +122,7 @@ final class AccountStore {
     /// Xoá tài khoản trên server rồi mới gỡ gắn máy; lỗi thì giữ nguyên mọi thứ. Dữ liệu và báo thức trên máy không đổi
     /// (AC-96, AC-97). Trả dòng lỗi để hiện, nil = xong.
     func deleteAccount() async -> String? {
-        let needLogin = "Hãy đăng nhập lại rồi xoá tài khoản."
+        let needLogin = tr("Hãy đăng nhập lại rồi xoá tài khoản.")
         guard !deletingAccount else { return nil }
         guard mode == .signedIn, let token = SessionKeychain.read() else { return needLogin }
         deletingAccount = true
@@ -136,7 +136,7 @@ final class AccountStore {
                 sessionRejected()
                 return needLogin
             }
-            return "Chưa xoá được tài khoản. Hãy kiểm tra kết nối rồi thử lại."
+            return tr("Chưa xoá được tài khoản. Hãy kiểm tra kết nối rồi thử lại.")
         }
         SyncEngine.shared.reset()
         SessionKeychain.delete()

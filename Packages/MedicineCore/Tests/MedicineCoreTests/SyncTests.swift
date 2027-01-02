@@ -56,7 +56,7 @@ struct FakeDevice {
     mutating func sync(_ server: FakeServer, during: (inout FakeDevice) -> Void = { _ in }) async throws {
         try await Sync.push(Sync.outgoing(touched: queue, current: { store[$0] }), via: server)
         queue = []
-        let (changes, next) = try await Sync.pullAll(from: cursor, via: server)
+        let (changes, next, _) = try await Sync.pullAll(from: cursor, via: server)
         during(&self)
         for c in Sync.applicable(changes, pending: Set(queue)) {
             switch Sync.action(for: c, existsLocally: store[c.ref] != nil) {
@@ -95,6 +95,16 @@ struct FakeDevice {
         let pulled = try JSONDecoder().decode(SyncPage.self, from: Data(#"{"changes":[{"kind":"dose_snooze","id":"s","deleted":true},{"kind":"slot_times","id":"slot_times","deleted":false,"data":{"a":1}}],"cursor":"7","has_more":false}"#.utf8))
         #expect(pulled.changes[0].isTombstone && pulled.changes[0].kind == .doseSnooze)
         #expect(pulled.changes[1].data == .object(["a": .int(1)]) && pulled.cursor == "7" && !pulled.hasMore)
+    }
+
+    @Test func unknownKindIsSkippedNotFatal() throws {
+        let json = #"{"changes":[{"kind":"from_the_future","id":"1","deleted":false,"data":{}},{"kind":"skip_record","id":"2","deleted":true}],"cursor":"9","has_more":false}"#
+        let page = try JSONDecoder().decode(SyncPage.self, from: Data(json.utf8))
+        #expect(page.changes == [SyncChange(kind: .skipRecord, id: "2", data: nil)] && page.skippedUnknown && page.cursor == "9")
+        // Loại đã biết mà thiếu trường thì vẫn là lỗi.
+        #expect(throws: (any Error).self) {
+            try JSONDecoder().decode(SyncPage.self, from: Data(#"{"changes":[{"kind":"course"}],"cursor":"9","has_more":false}"#.utf8))
+        }
     }
 
     @Test func outgoingDedupesAndTombstonesWhatIsGone() {

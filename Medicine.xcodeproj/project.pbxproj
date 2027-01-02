@@ -45,6 +45,7 @@
 		AB1C0DF51A2B3C4D5E6F7090 /* Exceptions for "Medicine" folder in "MedicineWidget" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Localizable.xcstrings,
 				UI/Palette.swift,
 			);
 			target = AB1C0DF91A2B3C4D5E6F7090 /* MedicineWidget */;
@@ -178,6 +179,7 @@
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				vi,
 				en,
 				Base,
 			);
@@ -372,6 +374,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				GOOGLE_CLIENT_ID = "";
 				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = DoseOnce;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -409,6 +412,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				GOOGLE_CLIENT_ID = "";
 				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = DoseOnce;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -442,7 +446,7 @@
 				DEVELOPMENT_TEAM = 9VFMKWJTBL;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/MedicineWidget-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Medicine;
+				INFOPLIST_KEY_CFBundleDisplayName = DoseOnce;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -469,7 +473,7 @@
 				DEVELOPMENT_TEAM = 9VFMKWJTBL;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/MedicineWidget-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Medicine;
+				INFOPLIST_KEY_CFBundleDisplayName = DoseOnce;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

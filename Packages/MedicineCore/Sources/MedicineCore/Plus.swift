@@ -30,22 +30,21 @@ public enum Plus {
 
     /// "tháng", "năm", "3 tháng": đứng sau "Mua gói" và "mỗi".
     public static func cycle(_ value: Int, _ unit: Unit) -> String {
-        let name = switch unit {
-        case .day: "ngày"
-        case .week: "tuần"
-        case .month: "tháng"
-        case .year: "năm"
+        switch unit {
+        case .day: value == 1 ? tr("ngày") : tr("\(value) ngày")
+        case .week: value == 1 ? tr("tuần") : tr("\(value) tuần")
+        case .month: value == 1 ? tr("tháng") : tr("\(value) tháng")
+        case .year: value == 1 ? tr("năm") : tr("\(value) năm")
         }
-        return value == 1 ? name : "\(value) \(name)"
     }
 
     /// "Dùng thử 7 ngày"; tuần đổi ra ngày.
     public static func trial(_ value: Int, _ unit: Unit) -> String {
         switch unit {
-        case .day: "Dùng thử \(value) ngày"
-        case .week: "Dùng thử \(value * 7) ngày"
-        case .month: "Dùng thử \(value) tháng"
-        case .year: "Dùng thử \(value) năm"
+        case .day: tr("Dùng thử \(value) ngày")
+        case .week: tr("Dùng thử \(value * 7) ngày")
+        case .month: tr("Dùng thử \(value) tháng")
+        case .year: tr("Dùng thử \(value) năm")
         }
     }
 

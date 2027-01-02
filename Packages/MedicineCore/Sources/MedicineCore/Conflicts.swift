@@ -3,13 +3,19 @@ import Foundation
 /// "a", "a và b", "a, b và c".
 public func joinVi(_ items: [String]) -> String {
     guard let last = items.last else { return "" }
-    return items.count == 1 ? last : items.dropLast().joined(separator: ", ") + " và " + last
+    return items.count == 1 ? last : items.dropLast().joined(separator: ", ") + tr(" và ") + last
 }
 
 /// "07:05", giờ 24 giờ hai chữ số (AC-36, AC-44; không dùng cách bỏ số 0 đầu).
 public func clockHHmm(_ date: Date, calendar: Calendar) -> String {
     let c = calendar.dateComponents([.hour, .minute], from: date)
-    return String(format: "%02d:%02d", c.hour!, c.minute!)
+    return clockText(c.hour!, c.minute!, padded: true)
+}
+
+/// Giờ 24 giờ; app tiếng Anh trên máy để giờ 12 thì "6:30 PM".
+func clockText(_ hour: Int, _ minute: Int, padded: Bool, twelveHour: Bool = AppLanguage.twelveHour) -> String {
+    guard twelveHour else { return String(format: padded ? "%02d:%02d" : "%d:%02d", hour, minute) }
+    return String(format: "%d:%02d %@", (hour + 11) % 12 + 1, minute, hour < 12 ? "AM" : "PM")
 }
 
 /// Dòng trạng thái đồng bộ ở Cài đặt: đúng một trong bốn (AC-44).
@@ -49,12 +55,12 @@ public struct DuplicateDose: Hashable, Sendable {
 
     /// "lúc 07:05, 07:10 và 07:20", giờ 24 giờ hai chữ số.
     public func clockText(calendar: Calendar) -> String {
-        "lúc " + joinVi(times.map { clockHHmm($0, calendar: calendar) })
+        tr("lúc ") + joinVi(times.map { clockHHmm($0, calendar: calendar) })
     }
 
     /// Câu của biểu ngữ ở Hôm nay.
     public func message(name: String, calendar: Calendar) -> String {
-        "\(name) cữ \(key.slot.title): đã ghi uống \(clockText(calendar: calendar)). Có thể đã uống trùng."
+        tr("\(name) cữ \(key.slot.title): đã ghi uống \(clockText(calendar: calendar)). Có thể đã uống trùng.")
     }
 
     /// Đã bấm "Đã hiểu" khi có đúng số ghi nhận này (hoặc nhiều hơn); thêm ghi nhận thì hiện lại.
@@ -82,21 +88,23 @@ public struct SameNameMeds: Equatable, Identifiable, Sendable {
     public let name: String
     public let slot: Slot
     public let medIDs: Set<UUID>
+    /// Thuốc của ai, rỗng là chủ máy.
+    public var who = ""
 
-    /// Khoá "Đã hiểu" theo nhóm (tên, cữ).
-    public var id: String { "\(Self.key(name))|\(slot.rawValue)" }
+    /// Khoá "Đã hiểu" theo nhóm (người, tên, cữ).
+    public var id: String { (who.isEmpty ? "" : "\(who)|") + "\(Self.key(name))|\(slot.rawValue)" }
 
-    public var message: String { "Có \(medIDs.count) thuốc cùng tên \"\(name)\" trong cữ \(slot.title). Hãy kiểm tra để tránh uống trùng." }
+    public var message: String { tr("Có \(medIDs.count) thuốc cùng tên \"\(name)\"\(who.isEmpty ? "" : tr(" của \(who)")) trong cữ \(slot.title). Hãy kiểm tra để tránh uống trùng.") }
 
     /// Bỏ khoảng trắng thừa, dấu tiếng Việt về dạng dựng sẵn.
-    private static func clean(_ name: String) -> String {
+    static func clean(_ name: String) -> String {
         name.precomposedStringWithCanonicalMapping.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     private static func key(_ name: String) -> String { clean(name).lowercased() }
 
     /// `meds`: thuốc đang dùng và các cữ uống của nó. Thuốc không đặt tên thì bỏ qua. Xếp theo cữ rồi tên.
-    public static func find(_ meds: [(id: UUID, name: String?, slots: Set<Slot>)]) -> [SameNameMeds] {
+    public static func find(_ meds: [(id: UUID, name: String?, slots: Set<Slot>)], of who: String = "") -> [SameNameMeds] {
         Slot.allCases.flatMap { slot in
             let named = meds.filter { $0.slots.contains(slot) && !clean($0.name ?? "").isEmpty }
             return Dictionary(grouping: named) { key($0.name!) }
@@ -104,7 +112,7 @@ public struct SameNameMeds: Equatable, Identifiable, Sendable {
                 .compactMap { _, group -> SameNameMeds? in
                     let ids = Set(group.map(\.id))
                     guard ids.count >= 2 else { return nil }
-                    return SameNameMeds(name: group.map { clean($0.name!) }.min()!, slot: slot, medIDs: ids)
+                    return SameNameMeds(name: group.map { clean($0.name!) }.min()!, slot: slot, medIDs: ids, who: who)
                 }
         }
     }
@@ -116,5 +124,32 @@ public struct SameNameMeds: Equatable, Identifiable, Sendable {
         var result = dismissed
         result[id] = medIDs
         return result
+    }
+}
+
+/// Hai thuốc đang dùng khác tên nhưng cùng hoạt chất, hoặc cùng là thuốc kháng viêm giảm đau. Xét mọi cữ: uống sáng loại này,
+/// tối loại kia vẫn cộng dồn trong ngày. Trùng hẳn tên thì `SameNameMeds` lo (cùng tên khác cữ là cách chia lịch bình thường).
+public struct OverlapMeds: Equatable, Identifiable, Sendable {
+    /// Khoá "Đã hiểu": theo tên, nên đổi tên một thuốc thì xét lại.
+    public let id: String
+    public let medIDs: Set<UUID>
+    public let message: String
+
+    public static func find(_ meds: [(id: UUID, name: String?)], of who: String = "") -> [OverlapMeds] {
+        let named = meds.map { (id: $0.id, name: SameNameMeds.clean($0.name ?? "")) }.filter { !$0.name.isEmpty }
+            .sorted { ($0.name.lowercased(), $0.id.uuidString) < ($1.name.lowercased(), $1.id.uuidString) }
+        var seen: Set<String> = []
+        return named.indices.flatMap { i in
+            named[(i + 1)...].compactMap { other -> OverlapMeds? in
+                let med = named[i], id = "overlap|" + (who.isEmpty ? "" : "\(who)|") + "\(med.name.lowercased())|\(other.name.lowercased())"
+                guard med.name.lowercased() != other.name.lowercased(), let hit = MedOverlap.find(med.name, among: [other.name]).first,
+                      seen.insert(id).inserted else { return nil }
+                let why = switch hit {
+                case .same: tr("có cùng hoạt chất. Uống cả hai dễ quá liều.")
+                case .antiInflammatory: tr("cùng là thuốc kháng viêm, giảm đau. Uống chung dễ đau và chảy máu dạ dày.")
+                }
+                return OverlapMeds(id: id, medIDs: [med.id, other.id], message: tr("\(who.isEmpty ? "" : "\(People.title(tr("Thuốc"), of: who)): ")\(med.name) và \(other.name) \(why) Hãy hỏi bác sĩ hoặc nhà thuốc."))
+            }
+        }
     }
 }

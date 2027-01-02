@@ -51,10 +51,10 @@ struct SlotDosePicker: View {
                     Spacer(minLength: 0)
                     if let n {
                         HStack(spacing: 12) {
-                            StepSquare(icon: "minus", label: "Bớt một viên cữ \(slot.title.lowercased())",
+                            StepSquare(icon: "minus", label: tr("Bớt một viên cữ \(slot.title.lowercased())"),
                                        size: CGSize(width: 48, height: 48), enabled: n > 1) { doses[slot] = n - 1 }
                             Text("\(n) viên").font(.title3.weight(.bold)).frame(minWidth: 64)
-                            StepSquare(icon: "plus", label: "Thêm một viên cữ \(slot.title.lowercased())",
+                            StepSquare(icon: "plus", label: tr("Thêm một viên cữ \(slot.title.lowercased())"),
                                        size: CGSize(width: 48, height: 48), enabled: n < 6) { doses[slot] = n + 1 }
                         }
                     }

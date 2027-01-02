@@ -13,15 +13,16 @@ struct NewMedFlow: View {
 
     var body: some View {
         NavigationStack {
-            PillCountView(mode: .new, draft: $draft, closeTitle: "Tủ thuốc", onClose: { dismiss() }) { onStep2 = true }
+            PillCountView(mode: .new, draft: $draft, closeTitle: tr("Tủ thuốc"), onClose: { dismiss() }) { onStep2 = true }
                 .navigationDestination(isPresented: $onStep2) { step2 }
         }
     }
 
     private var step2: some View {
         let perDay = draft.doses.values.reduce(0, +)
-        let summary = perDay == 0 ? "Chưa chọn cữ nào."
-            : "Mỗi ngày \(perDay) viên. \(draft.count) viên đủ khoảng \(draft.count / perDay) ngày."
+        let summary = perDay == 0 ? tr("Chưa chọn cữ nào.")
+            : draft.rule == nil ? tr("Mỗi ngày \(perDay) viên. \(draft.count) viên đủ khoảng \(draft.count / perDay) ngày.")
+            : tr("Mỗi ngày có uống thuốc là \(perDay) viên. \(draft.count) viên đủ khoảng \(draft.count / perDay) ngày uống.")
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Bước 2 trên 2").font(.title3).foregroundStyle(Color.ink2)
@@ -32,10 +33,17 @@ struct NewMedFlow: View {
                         Text("Có \(draft.count) viên").font(.title3).foregroundStyle(Color.ink2)
                     }
                 }
+                MedicineWarnings(name: draft.name, person: course.group?.person)
+                Text("Uống ngày nào?").font(.title2.weight(.bold))
+                Card { DayRulePicker(rule: $draft.rule) }
                 Text("Uống vào cữ nào?").font(.title2.weight(.bold))
                 Card { SlotDosePicker(doses: $draft.doses) }
                 Text(summary).font(.title3.weight(.semibold)).foregroundStyle(perDay == 0 ? Color.danger : Color.ink)
-                BigButton(title: "Lưu thuốc", action: save).disabled(perDay == 0 || saved)
+                if perDay > 0, let first = firstDose {
+                    Text("Lần uống đầu: \(weekdayDayText(first.day, calendar: .current)) · \(first.slot.title)").font(.title3.weight(.semibold))
+                    if let missed = missedToday(first) { Text(missed).font(.title3).foregroundStyle(Color.ink2) }
+                }
+                BigButton(title: tr("Lưu thuốc"), action: save).disabled(perDay == 0 || draft.rule?.isValid == false || saved)
             }
             .padding(16)
         }
@@ -51,15 +59,32 @@ struct NewMedFlow: View {
         }
     }
 
+    /// Cữ thật sự được nhắc đầu tiên: thêm thuốc buổi tối mà chọn "cách ngày, từ hôm nay" thì Sáng nay đã qua, phải thấy ngay.
+    private var firstDose: DoseKey? {
+        guard draft.rule?.isValid != false, draft.count > 0 else { return nil }
+        let times = AppSettings.load().times, start = max(Date.now, course.startDate)
+        let plan = MedPlan(id: UUID(), slotDoses: DayRule.schedule(draft.doses, draft.rule), past: [], totalPills: draft.count,
+                           startDate: start, endDate: nil, spacing: .off, calendar: .current, times: times)
+        return Snapshot(meds: [plan], intakes: [], snoozes: [:], times: times, calendar: .current)
+            .nextKey(from: plan.effectiveStart.day, now: .now)
+    }
+
+    /// Hôm nay đúng là ngày uống nhưng mọi cữ đã chọn đều qua giờ: nói rõ, nếu không câu ở khung chọn ngày trông mâu thuẫn.
+    private func missedToday(_ first: DoseKey) -> String? {
+        let today = DayStamp(.now, calendar: .current)
+        guard first.day > today, course.startDate <= .now, draft.rule?.includes(today) != false else { return nil }
+        return tr("Cữ hôm nay đã qua giờ nên tính từ lần kế tiếp.")
+    }
+
     private var trimmedName: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var shownName: String { trimmedName.isEmpty ? "Thuốc mới" : trimmedName }
+    private var shownName: String { trimmedName.isEmpty ? tr("Thuốc mới") : trimmedName }
 
     private func save() {
         guard !saved else { return }
         saved = true
         let service = DoseService(context: modelContext)
         let med = Medication(name: trimmedName.isEmpty ? nil : trimmedName, photo: draft.photo,
-                             slotDoses: draft.doses, totalPills: draft.count, startDate: .now, spacingMinHours: 4)
+                             slotDoses: draft.doses, totalPills: draft.count, startDate: .now, spacingMinHours: 4, rule: draft.rule)
         service.addMedication(med, to: course)
         dismiss()
     }

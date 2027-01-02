@@ -1,0 +1,55 @@
+# Bản chạy thật: Caddy (HTTPS tự động) -> backend -> MongoDB. Chỉ Caddy mở cổng ra ngoài. Xem README.md cùng thư mục.
+name: medicine
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  caddy:
+    <<: *logging
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?chưa đặt trong .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [backend]
+
+  # CHỈ CHẠY MỘT BẢN: khoá đồng bộ và bộ đếm theo IP nằm trong tiến trình (xem AppState).
+  backend:
+    <<: *logging
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: "" # chế độ dev tin khoá thử, không bao giờ bật ở đây
+      LISTEN_ADDR: 0.0.0.0:8080
+      MONGODB_URI: mongodb://medicine:${MONGO_PASSWORD:?chưa đặt trong .env}@mongo:27017/?authSource=admin
+      MONGODB_DB: medicine
+      EMAIL_PEPPER: ${EMAIL_PEPPER:?chưa đặt trong .env}
+      CLIENT_IP_HEADER: X-Forwarded-For
+    depends_on:
+      mongo: { condition: service_healthy }
+
+  mongo:
+    <<: *logging
+    image: mongo:8
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: medicine
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+volumes:
+  mongo-data:
+  caddy-data:

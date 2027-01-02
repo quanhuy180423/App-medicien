@@ -151,12 +151,12 @@ struct EmailSteps: View {
             .background(Color.field, in: RoundedRectangle(cornerRadius: 16))
             .accessibilityLabel("Email")
         errorLines
-        BigButton(title: model.busy == .sending ? "Đang gửi..." : "Gửi mã") { send() }
+        BigButton(title: model.busy == .sending ? tr("Đang gửi...") : tr("Gửi mã")) { send() }
             .disabled(model.busy != nil)
         if model.offerResume && model.flow.canResumeCode {
-            LinkButton(title: "Nhập mã đã nhận") { model.resumeCode() }
+            LinkButton(title: tr("Nhập mã đã nhận")) { model.resumeCode() }
         }
-        LinkButton(title: "Quay lại", action: onBack).disabled(model.busy != nil)
+        LinkButton(title: tr("Quay lại"), action: onBack).disabled(model.busy != nil)
     }
 
     // MARK: Màn nhập mã
@@ -189,7 +189,7 @@ struct EmailSteps: View {
             Label(notice, systemImage: "checkmark.circle").font(.title3.weight(.bold)).foregroundStyle(Color.okGreen)
         }
         errorLines
-        BigButton(title: model.busy == .verifying ? "Đang xác nhận..." : "Xác nhận") {
+        BigButton(title: model.busy == .verifying ? tr("Đang xác nhận...") : tr("Xác nhận")) {
             focus = nil
             Task { if await model.verify(account) { onSignedIn() } }
         }
@@ -197,7 +197,7 @@ struct EmailSteps: View {
         ResendRow(flow: model.flow, sending: model.busy == .sending, disabled: model.busy != nil) {
             Task { await model.resend(account) }
         }
-        LinkButton(title: "Đổi email") { model.changeEmail() }.disabled(model.busy != nil)
+        LinkButton(title: tr("Đổi email")) { model.changeEmail() }.disabled(model.busy != nil)
     }
 
     @ViewBuilder private var errorLines: some View {
@@ -244,9 +244,9 @@ private struct ResendRow: View {
                     .font(.title3.weight(.semibold)).foregroundStyle(Color.ink2)
                     .frame(maxWidth: .infinity, minHeight: 56)
             } else {
-                LinkButton(title: "Gửi lại mã", action: resend).disabled(disabled)
+                LinkButton(title: tr("Gửi lại mã"), action: resend).disabled(disabled)
                     .onAppear {
-                        if wasCounting { AccessibilityNotification.Announcement("Có thể gửi lại mã").post() }
+                        if wasCounting { AccessibilityNotification.Announcement(tr("Có thể gửi lại mã")).post() }
                         wasCounting = false
                     }
             }

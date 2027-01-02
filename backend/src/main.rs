@@ -23,5 +23,13 @@ async fn main() {
         std::process::exit(1);
     });
     tracing::info!("backend lắng nghe {listen}");
-    axum::serve(listener, router(state)).await.expect("serve");
+    // `docker compose stop/up` gửi SIGTERM: trả lời xong các yêu cầu đang chạy rồi mới thoát.
+    let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM");
+    let stop = async move {
+        tokio::select! {
+            _ = term.recv() => {}
+            _ = tokio::signal::ctrl_c() => {}
+        }
+    };
+    axum::serve(listener, router(state)).with_graceful_shutdown(stop).await.expect("serve");
 }

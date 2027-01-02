@@ -358,7 +358,7 @@ Quy ước cho GĐ4..6: chữ trong ngoặc kép có trong AC (hoặc PM chốt)
 
 ## [GĐ4] Xoá tài khoản (AC-93..97)
 - Vị trí: cuối khối tài khoản, dưới "Đăng xuất". Hiện khi "Đăng xuất" hiện. Nút chữ "Xoá tài khoản", `.title3.weight(.semibold)`, `Color.danger`, không nền (nhẹ hơn "Đăng xuất" để khỏi bấm nhầm), cao ≥ 56.
-- Hộp `.alert`: tiêu đề "Xoá tài khoản?"*; nội dung "Tài khoản, dữ liệu đã đồng bộ trên máy chủ và mọi liên kết người thân sẽ bị xoá vĩnh viễn. Thuốc, lịch sử và báo thức trên máy này vẫn còn."; nút "Giữ lại" (`.cancel`), "Xoá tài khoản" (`.destructive`). Từ GĐ6 thêm cuối nội dung: "Gói Medicine Plus không tự huỷ, hãy huỷ ở Quản lý gói."
+- Hộp `.alert`: tiêu đề "Xoá tài khoản?"*; nội dung "Tài khoản, dữ liệu đã đồng bộ trên máy chủ và mọi liên kết người thân sẽ bị xoá vĩnh viễn. Thuốc, lịch sử và báo thức trên máy này vẫn còn."; nút "Giữ lại" (`.cancel`), "Xoá tài khoản" (`.destructive`). Từ GĐ6 thêm cuối nội dung: "Gói Plus không tự huỷ, hãy huỷ ở Quản lý gói."
 - Đang xoá: nút thành `ProgressView` + "Đang xoá..."*; khoá mọi nút trong khối tài khoản; không chạy đồng bộ song song.
 - Thành công: ở lại Cài đặt, khối đổi sang dạng AC-91, không hộp thông báo; VoiceOver đọc "Chưa đăng nhập". Dữ liệu máy và báo thức không đổi.
 - Lỗi (dòng dưới nút, `Color.danger`): mất mạng, backend dừng, 5xx, quá thời gian chờ: "Chưa xoá được tài khoản. Hãy kiểm tra kết nối rồi thử lại." Phiên hết hạn, 401 hoặc chưa có token: "Hãy đăng nhập lại rồi xoá tài khoản." (nút "Đăng nhập lại" đã ở ngay trên).
@@ -425,7 +425,7 @@ Quy ước cho GĐ4..6: chữ trong ngoặc kép có trong AC (hoặc PM chốt)
 - Trong Cài đặt: một thẻ ngay dưới "Tài khoản và đồng bộ", một hàng "Người thân" (biểu tượng `person.2.fill`, `.title2`, mũi tên, cao ≥ 68) mở màn riêng; nút quay lại có chữ "Cài đặt". Không tab nào khác có gì liên quan người thân, nên mẹ không gặp nếu không tìm.
 - Màn này LUÔN mở được, có hay không có Plus. Hai phần có tiêu đề rõ, phần của chủ ở trên, chỉ MỘT nút cam:
   1. "Người thân xem thuốc của bạn"*: `BigButton` "Mời người thân"; tiêu đề con "Ai đang xem"; mỗi người một `Card`: "Tài khoản Apple ····XXXX" (che như AC-82), "Liên kết ngày d/m/yyyy"* (`dmy`), nút chữ đỏ "Gỡ liên kết".
-  2. "Bạn xem thuốc của người thân"*: mỗi người một `Card`: tên gọi (`.title2` đậm), nút phụ "Xem", nút chữ đỏ "Gỡ liên kết"; dưới cùng nút phụ "Nhập mã mời" ([GĐ6] thêm dòng "Dành cho người theo dõi. Cần Medicine Plus."* khi chưa có Plus).
+  2. "Bạn xem thuốc của người thân"*: mỗi người một `Card`: tên gọi (`.title2` đậm), nút phụ "Xem", nút chữ đỏ "Gỡ liên kết"; dưới cùng nút phụ "Nhập mã mời" ([GĐ6] thêm dòng "Dành cho người theo dõi. Cần gói Plus."* khi chưa có Plus).
 - Rỗng: "Chưa có ai xem."* / "Bạn chưa xem thuốc của ai."*
 - Đang tải: `ProgressView` + "Đang tải..."*. Lỗi: "Chưa tải được. Hãy kiểm tra kết nối rồi thử lại." + `LinkButton` "Thử lại"*; hai nút mời/nhập mã vẫn hiện.
 - Chưa đăng nhập hoặc hết phiên: CHỈ hiện "Hãy đăng nhập để dùng mục Người thân." + `BigButton` "Đăng nhập" (hoặc "Đăng nhập lại"); không danh sách, không hai nút mời/nhập mã (AC-108, AC-119).
@@ -478,17 +478,17 @@ Quy ước cho GĐ4..6: chữ trong ngoặc kép có trong AC (hoặc PM chốt)
 - `.alert` tiêu đề "Gỡ liên kết?"*. Chủ: "Người này sẽ không còn xem được thuốc của bạn."* Người xem: "Bạn sẽ không còn xem được thuốc của {tên}."* Nút "Giữ lại" (`.cancel`), "Gỡ liên kết" (`.destructive`).
 - Đang gỡ: khoá nút. Xong: hàng biến mất. Lỗi: giữ nguyên, "Chưa gỡ được liên kết. Hãy kiểm tra kết nối rồi thử lại."*
 
-# [GĐ6] Medicine Plus
+# [GĐ6] gói Plus
 
 ## [GĐ6] Lối vào và chỗ khoá (AC-124..127)
-- Cài đặt: thẻ cuối cùng, một hàng "Medicine Plus" (`star.circle`, cao ≥ 68); đang có Plus thì thêm dòng "Đang dùng"*.
-- Sheet báo cáo: "90 ngày" luôn thấy; chưa có Plus thì là nút phụ có `lock.fill`, chữ "90 ngày" và dòng "Cần Medicine Plus"* → mở màn Plus, mua xong đóng về sheet báo cáo. "7 ngày", "30 ngày" không đổi.
+- Cài đặt: thẻ cuối cùng, một hàng "Gói Plus" (`star.circle`, cao ≥ 68); đang có Plus thì thêm dòng "Đang dùng"*.
+- Sheet báo cáo: "90 ngày" luôn thấy; chưa có Plus thì là nút phụ có `lock.fill`, chữ "90 ngày" và dòng "Cần gói Plus"* → mở màn Plus, mua xong đóng về sheet báo cáo. "7 ngày", "30 ngày" không đổi.
 - Người thân: chỉ bấm "Xem" hoặc "Nhập mã mời" khi chưa có Plus (kể cả hết hạn) mới ra màn Plus, KHÔNG gọi tải dữ liệu người thân. Mở danh sách, "Gỡ liên kết" và toàn bộ phần của chủ không bị khoá.
 - Màn Plus chỉ mở từ các lối trên. Không tự bật, không huy hiệu, không biểu ngữ quảng cáo. Plus hết hạn khi đang ở màn xem: xoá dữ liệu, quay về danh sách.
 
-## [GĐ6] Màn Medicine Plus (AC-120..123)
+## [GĐ6] Màn gói Plus (AC-120..123)
 - Sheet, `ScrollView`, từ trên:
-  1. "Medicine Plus" (`.largeTitle`), nút "Đóng" (chữ, cao ≥ 56) ngay đầu.
+  1. "Gói Plus" (`.largeTitle`), nút "Đóng" (chữ, cao ≥ 56) ngay đầu.
   2. Lợi ích, hai dòng có biểu tượng: "Theo dõi thuốc của người thân"*, "Báo cáo cho bác sĩ 90 ngày"*. Dưới: "Nhắc thuốc, ghi liều, cảnh báo uống trùng, widget và báo cáo 7, 30 ngày luôn miễn phí."*
   3. Hai nút phụ CÙNG kiểu, không gói nào chọn sẵn hay nổi hơn: "Mua gói tháng: {giá} mỗi tháng"*, "Mua gói năm: {giá} mỗi năm"*. Khi còn đủ điều kiện, trong nút gói năm thêm "Dùng thử 7 ngày" và "sau đó {giá} mỗi năm"*. {giá} = `Product.displayPrice`, không ghi cứng. Bấm nút chỉ mở hộp xác nhận mua của Apple.
   4. "Gói tự gia hạn đến khi bạn huỷ."*
@@ -498,7 +498,7 @@ Quy ước cho GĐ4..6: chữ trong ngoặc kép có trong AC (hoặc PM chốt)
   - Đang tải: `ProgressView` + "Đang tải gói..."*, chưa hiện giá. Đang mua/khôi phục: khoá các nút mua và khôi phục; "Đóng" vẫn bấm được.
   - Không tải được sản phẩm hoặc mua lỗi: "Chưa tải được gói. Hãy thử lại." + `LinkButton` "Thử lại"*; ẩn hai nút giá.
   - Huỷ: ở lại, không lỗi. Chờ duyệt: "Đang chờ phê duyệt" (`clock`, `waitAmber`), chưa mở.
-  - Thành công hoặc đã có Plus: hai nút giá thay bằng "Bạn đang dùng Medicine Plus."* (`checkmark.circle`, `okGreen`); các link giữ nguyên.
+  - Thành công hoặc đã có Plus: hai nút giá thay bằng "Bạn đang dùng gói Plus."* (`checkmark.circle`, `okGreen`); các link giữ nguyên.
   - Khôi phục không có gì: "Không tìm thấy giao dịch để khôi phục."
 - VoiceOver: mỗi nút gói đọc trọn một câu (tên gói, giá, chu kỳ, dùng thử); dòng trạng thái được announce. Dynamic Type lớn nhất: giá không `lineLimit`, mọi thứ xếp một cột, cuộn được.
 - Mất mạng sau khi mua (AC-128): không có giao diện riêng.
@@ -548,3 +548,20 @@ Nền accent phẳng, dấu tích ghép từ một viên nén màu kem và một
 
 Không làm đợt này: giao diện tối (app đang ép giao diện sáng ở mọi màn).
 
+# [GĐ8] Sức khoẻ và lịch uống không phải mỗi ngày
+
+## [GĐ8] Điều hướng
+Tab thứ tư "Sức khoẻ", giữa Tủ thuốc và Lịch sử, gồm bốn thẻ lớn: Thuốc khi cần, Sổ sức khoẻ, Tái khám, Thẻ khẩn cấp. Mỗi thẻ có sẵn thông tin mới nhất để không phải bấm vào mới biết.
+
+## [GĐ8] Quy tắc
+- Ngày không uống phải được NÓI RA ("Hôm nay KHÔNG uống"), không để trống. Uống methotrexat mỗi ngày thay vì mỗi tuần là lỗi đã gây chết người (ISMP).
+- Quy tắc ngày nằm chung từ điển với số viên của cữ (`DayRule`), để lịch sử sửa và đồng bộ không thể có số viên mà thiếu ngày.
+- Thêm thuốc thì hiện "Lần uống đầu: ..." ngay trên nút lưu.
+- Ô nhập: chạm chỗ nào trong ô cũng nhập được; ô đang nhập viền accent 3pt; ví dụ ghi "Ví dụ: 130" để không nhầm là số đã nhập. "Lưu" luôn nằm trên bàn phím.
+- Cảnh báo nguy cấp: dấu hiệu phải gọi 115 đứng trước lời khuyên đo lại. "Gọi 115" là nút phụ chữ danger.
+- Biểu đồ huyết áp phân biệt hai đường bằng cả màu, kiểu nét và hình điểm.
+- Cảnh báo không khớp thì không hiện gì. Không có câu nào nói thuốc "an toàn".
+- "Hết thuốc" không phải là "hết bệnh": thẻ nằm trên đầu Hôm nay, nền vàng, "Đã mua thêm" đứng trước "Đã uống xong".
+- Hạn dùng nhập bằng bánh xe, để sẵn ngày 31 vì hộp thường chỉ ghi tháng và năm. Bản ghi hạn dùng có id riêng suy ra từ id thuốc (`MedExpiry.recordID`): dùng thẳng id thuốc sẽ đè mất thuốc khi cần.
+- Năm ghi qua `DayStamp.dmy`; ghép số năm thẳng vào `Text` sẽ thành "2.026".
+- Danh sách mua: chạm cả thẻ để đổi "Có mua" và "Không mua", có cả chữ lẫn biểu tượng.

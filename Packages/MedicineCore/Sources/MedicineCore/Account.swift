@@ -51,10 +51,10 @@ public struct AccountIdentity: Equatable, Sendable {
     /// Cho VoiceOver: không đọc "chấm chấm" (design.md, Trợ năng).
     public var spoken: String {
         switch provider {
-        case .apple, .google: return "Tài khoản \(provider.displayName), kết thúc bằng \(id.suffix(4))"
+        case .apple, .google: return tr("Tài khoản \(provider.displayName), kết thúc bằng \(id.suffix(4))")
         case .email:
-            guard let at = id.lastIndex(of: "@") else { return "Tài khoản Email, bắt đầu bằng \(id.prefix(1))" }
-            return "Tài khoản Email, bắt đầu bằng \(id[..<at].prefix(1)), tên miền \(id[id.index(after: at)...])"
+            guard let at = id.lastIndex(of: "@") else { return tr("Tài khoản Email, bắt đầu bằng \(id.prefix(1))") }
+            return tr("Tài khoản Email, bắt đầu bằng \(id[..<at].prefix(1)), tên miền \(id[id.index(after: at)...])")
         }
     }
 }
@@ -133,7 +133,7 @@ public struct AccountRecord: Codable, Equatable, Sendable {
     }
 
     /// Dòng tài khoản ở Cài đặt: "Tài khoản Apple ····XXXX" / "Tài khoản Google ····XXXX" / "Tài khoản Email h····@gmail.com" (AC-82).
-    public var accountLine: String? { identity.map { "Tài khoản \($0.provider.displayName) \($0.masked)" } }
+    public var accountLine: String? { identity.map { tr("Tài khoản \($0.provider.displayName) \($0.masked)") } }
 
     /// Có "Đăng xuất" khi máy đã gắn một tài khoản, trừ chế độ dùngTrênMáyNày.
     public func showsSignOut(now: Date) -> Bool {

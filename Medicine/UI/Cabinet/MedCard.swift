@@ -41,7 +41,7 @@ struct MedCard: View {
                     Label(snap.lastCoveredDay(plan, now: now).map { "Còn \(left) viên, đủ đến ngày \(dayText($0))" } ?? "Đã hết thuốc",
                           systemImage: "exclamationmark.triangle.fill")
                         .font(.title3.weight(.bold)).foregroundStyle(Color.lowInk)
-                    SecondaryButton(title: "Đã mua thêm", action: onRestock)
+                    SecondaryButton(title: tr("Đã mua thêm"), action: onRestock)
                 }
                 .padding(14)
                 .background(Color.lowBg, in: RoundedRectangle(cornerRadius: 18))
