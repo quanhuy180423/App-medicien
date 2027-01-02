@@ -82,6 +82,7 @@ enum AccountAPI {
     private static func send(_ path: String, token: String?, body: Data?, method: String = "POST", timeout: TimeInterval = 10) async throws -> [String: Any] {
         var req = URLRequest(url: AccountConfig.baseURL.appending(path: path), timeoutInterval: timeout)
         req.httpMethod = method
+        req.setValue(AppLanguage.code, forHTTPHeaderField: "Accept-Language") // thư mã đăng nhập theo tiếng của app
         if let body {
             req.httpBody = body
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")

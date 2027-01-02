@@ -20,7 +20,7 @@ pub const MAX_PUSH_BYTES: usize = 10 * 1024 * 1024;
 const PAGE_BYTES: usize = 4 * 1024 * 1024;
 const DEFAULT_LIMIT: u32 = 200;
 const MAX_LIMIT: u32 = 500;
-const KINDS: [&str; 7] = ["prescription", "course", "medication", "intake_record", "dose_snooze", "skip_record", "slot_times"];
+const KINDS: [&str; 8] = ["prescription", "course", "medication", "intake_record", "dose_snooze", "skip_record", "slot_times", "care_record"];
 const SINGLETON_ID: &str = "slot_times";
 
 struct Change {
@@ -93,6 +93,11 @@ fn check_data(kind: &str, d: &Map<String, Value>) -> Result<(), ApiError> {
             }
             if d.get("photo").is_some_and(|p| !p.is_string() && !p.is_null()) {
                 return Err(bad("photo phải là chuỗi base64 hoặc null."));
+            }
+        }
+        "care_record" => {
+            for f in ["typeRaw", "payload"] {
+                d.get(f).and_then(Value::as_str).filter(|s| !s.is_empty()).ok_or(bad("Thiếu typeRaw hoặc payload."))?;
             }
         }
         _ => {}

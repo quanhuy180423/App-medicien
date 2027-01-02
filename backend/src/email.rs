@@ -54,6 +54,25 @@ fn email_of(v: &Value) -> Result<String, ApiError> {
     v.get("email").and_then(Value::as_str).and_then(normalize_email).ok_or(ApiError::InvalidRequest("Email không hợp lệ."))
 }
 
+/// App gửi `Accept-Language: en` khi đang hiện tiếng Anh; mọi trường hợp khác là tiếng Việt.
+fn wants_english(headers: &HeaderMap) -> bool {
+    headers.get("accept-language").and_then(|v| v.to_str().ok()).is_some_and(|v| v.trim_start().to_ascii_lowercase().starts_with("en"))
+}
+
+fn otp_mail(english: bool, code: &str, minutes: u64) -> (String, String) {
+    if english {
+        let unit = if minutes == 1 { "minute" } else { "minutes" };
+        return (
+            "Your DoseOnce sign-in code".into(),
+            format!("Your DoseOnce sign-in code is {code}.\nIt works once and expires in {minutes} {unit}.\nIf you did not ask for this code, please ignore this email."),
+        );
+    }
+    (
+        "Mã đăng nhập DoseOnce".into(),
+        format!("Mã đăng nhập DoseOnce của bạn là {code}.\nMã có hiệu lực trong {minutes} phút và chỉ dùng được một lần.\nNếu bạn không yêu cầu mã này, hãy bỏ qua thư này."),
+    )
+}
+
 fn now_ms() -> i64 {
     DateTime::now().timestamp_millis()
 }
@@ -122,14 +141,9 @@ pub async fn request(State(s): State<Arc<AppState>>, headers: HeaderMap, body: R
     // Số 6 chữ số có thể bắt đầu bằng 0. Gửi thư xong mới thay mã cũ và mới tính lượt (AC-65).
     let code = format!("{:06}", rand::random_range(0..1_000_000u32));
     let minutes = (s.cfg.otp_ttl.as_secs().div_ceil(60)).max(1);
+    let (subject, body) = otp_mail(wants_english(&headers), &code, minutes);
     s.mailer
-        .send(Mail {
-            to: email,
-            subject: "Mã đăng nhập Medicine".into(),
-            body: format!(
-                "Mã đăng nhập Medicine của bạn là {code}.\nMã có hiệu lực trong {minutes} phút và chỉ dùng được một lần.\nNếu bạn không yêu cầu mã này, hãy bỏ qua thư này."
-            ),
-        })
+        .send(Mail { to: email, subject, body })
         .await
         .map_err(|_| ApiError::EmailUnavailable)?;
 
@@ -190,7 +204,7 @@ pub async fn verify(State(s): State<Arc<AppState>>, body: Result<Bytes, BytesRej
 
 #[cfg(test)]
 mod tests {
-    use super::{client_ip, normalize_email};
+    use super::{client_ip, normalize_email, otp_mail, wants_english};
     use axum::http::HeaderMap;
 
     #[test]
@@ -221,5 +235,19 @@ mod tests {
         assert_eq!(long.chars().count(), 254);
         assert!(normalize_email(&long).is_some());
         assert!(normalize_email(&format!("a@{}.com", "b".repeat(254 - 5))).is_none());
+    }
+
+    #[test]
+    fn mail_follows_app_language() {
+        let mut h = HeaderMap::new();
+        assert!(!wants_english(&h));
+        h.insert("accept-language", "en-US,en;q=0.9".parse().unwrap());
+        assert!(wants_english(&h));
+        h.insert("accept-language", "vi".parse().unwrap());
+        assert!(!wants_english(&h));
+        for en in [true, false] {
+            let (subject, body) = otp_mail(en, "012345", 10);
+            assert!(subject.contains("DoseOnce") && body.contains("012345") && body.contains("10"));
+        }
     }
 }

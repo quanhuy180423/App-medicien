@@ -46,7 +46,7 @@ struct BigButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
+            AdaptiveRow(spacing: 10) {
                 if let icon { Image(systemName: icon) }
                 Text(title)
             }
@@ -85,7 +85,7 @@ struct SecondaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
+            AdaptiveRow(spacing: 10) {
                 if let icon { Image(systemName: icon) }
                 Text(title)
             }
@@ -209,17 +209,17 @@ struct StatusLabel: View {
 
     var body: some View {
         let (icon, text, color): (String, String, Color) = switch status {
-        case .taken(let at) where late: ("clock", "Uống trễ \(hmm(at))", .waitAmber)
-        case .taken(let at): ("checkmark.circle", short ? "Đã uống \(hmm(at))" : "Đã uống lúc \(hmm(at))", .okGreen)
-        case .due where short && retrying: ("clock", "Chưa uống", .waitAmber)
-        case .due: short ? ("bell", "Đến giờ", .accent) : ("bell", "Đến giờ uống", .accent)
-        case .snoozed(let until): ("clock", short ? "Chưa uống" : "Nhắc lại lúc \(hmm(until))", .waitAmber)
+        case .taken(let at) where late: ("clock", tr("Uống trễ \(hmm(at))"), .waitAmber)
+        case .taken(let at): ("checkmark.circle", short ? tr("Đã uống \(hmm(at))") : tr("Đã uống lúc \(hmm(at))"), .okGreen)
+        case .due where short && retrying: ("clock", tr("Chưa uống"), .waitAmber)
+        case .due: short ? ("bell", tr("Đến giờ"), .accent) : ("bell", tr("Đến giờ uống"), .accent)
+        case .snoozed(let until): ("clock", short ? tr("Chưa uống") : tr("Nhắc lại lúc \(hmm(until))"), .waitAmber)
         case .partial(let taken, let of):
-            short ? ("clock", "Uống \(taken) trên \(of)", .waitAmber)
-                  : ("circle.lefthalf.filled", "Đã uống \(taken) trên \(of) loại", .waitAmber)
-        case .skipped: ("xmark.circle", "Bỏ qua", .danger)
-        case .missed: ("xmark.circle", "Bỏ lỡ", .danger)
-        case .notYet: ("circle", short ? AppSettings.load().times[slot].text : "Chưa đến giờ", .ink2)
+            short ? ("clock", tr("Uống \(taken) trên \(of)"), .waitAmber)
+                  : ("circle.lefthalf.filled", tr("Đã uống \(taken) trên \(of) loại"), .waitAmber)
+        case .skipped: ("xmark.circle", tr("Bỏ qua"), .danger)
+        case .missed: ("xmark.circle", tr("Bỏ lỡ"), .danger)
+        case .notYet: ("circle", short ? AppSettings.load().times[slot].text : tr("Chưa đến giờ"), .ink2)
         }
         Label(text, systemImage: icon)
             .font(.title3.weight(.bold))
@@ -234,17 +234,13 @@ func hmm(_ date: Date) -> String {
 }
 
 /// "16 tháng 10"
-func dayText(_ day: DayStamp) -> String { "\(day.day) tháng \(day.month)" }
+func dayText(_ day: DayStamp) -> String { day.dayMonth }
 
 /// "Thứ Ba, 13 tháng 10"
 func weekdayDayText(_ day: DayStamp, calendar: Calendar) -> String {
-    let weekdays = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"]
     let weekday = calendar.component(.weekday, from: day.date(at: TimeOfDay(hour: 12, minute: 0), calendar: calendar))
-    return weekdays[weekday - 1] + ", " + dayText(day)
+    return DayRule.weekdayName(weekday) + ", " + dayText(day)
 }
 
 /// "17/10/2026"
-func dmy(_ date: Date) -> String {
-    let c = Calendar.current.dateComponents([.day, .month, .year], from: date)
-    return "\(c.day!)/\(c.month!)/\(c.year!)"
-}
+func dmy(_ date: Date) -> String { DayStamp(date, calendar: .current).dmy }

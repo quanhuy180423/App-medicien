@@ -80,4 +80,35 @@ private func medA(total: Int = 30) -> MedPlan { med(start: 16, doses: [.sang: 1,
     #expect(ReuseMath.slots(perDay: 2) == [.sang, .toi] && ReuseMath.slots(perDay: 3) == [.sang, .trua, .toi])
     #expect(ReuseMath.lastKey(from: key(16, .toi), slots: [.sang, .toi], doses: 10, calendar: vnCal) == key(21, .sang))
     #expect(ReuseMath.lastKey(from: key(16, .sang), slots: [.sang, .trua, .toi], doses: 10, calendar: vnCal) == key(19, .sang))
+    // Giữ lịch cũ: thuốc 1 viên mỗi sáng vẫn là 1 viên mỗi ngày, không thành 2.
+    #expect(ReuseMath.pills([.sang: 1], from: key(16, .toi), through: key(20, .toi)) == 4)
+    #expect(ReuseMath.pills([.sang: 1, .toi: 2], from: key(16, .toi), through: key(18, .sang)) == 6)
+}
+
+/// Hết thuốc ngày 3, mua thêm ngày 20 lúc 8:30: khoảng trống không phải "Quên", cữ sáng đang tới giờ vẫn uống được.
+@Test func outOfStockDaysAreNotForgotten() {
+    let id = UUID(), schedule = ["sang": 1]
+    func snap(_ past: [PastDoses], total: Int) -> Snapshot {
+        let plan = MedPlan(id: id, slotDoses: schedule, past: past, totalPills: total, startDate: oct(1, 7, 0), endDate: nil, spacing: .off,
+                           calendar: vnCal, times: .standard)
+        return Snapshot(meds: [plan], intakes: (1...3).map { Intake(medID: id, key: key($0, .sang), takenAt: oct($0, 8, 5), pills: 1) },
+                        snoozes: [:], times: .standard, calendar: vnCal)
+    }
+    let empty = snap([], total: 3), now = oct(20, 8, 30)
+    #expect(empty.ranOut(empty.meds[0], now: oct(3, 8, 6))?.takenAt == oct(3, 8, 5))
+    #expect(empty.ranOut(snap([], total: 9).meds[0], now: oct(3, 8, 6)) == nil)
+    let past = PastDoses.outOfStock([], current: schedule, lastTaken: key(3, .sang), now: now, times: .standard, calendar: vnCal)
+    let after = snap(past, total: 33)
+    #expect(after.adherence(days: 20, now: now) == (3, 3))
+    #expect(after.reportCell(key(10, .sang), now: now) == "Hết thuốc" && after.reportCell(key(10, .toi), now: now) == "-")
+    #expect(after.reportCell(key(3, .sang), now: now) == "08:05" || after.reportCell(key(3, .sang), now: now) == "8:05")
+    #expect(after.status(of: key(20, .sang), now: now).map { if case .due = $0 { true } else { false } } == true)
+    #expect(after.status(of: key(21, .sang), now: now) != nil)
+    // Mua lúc 1 giờ sáng: cữ sáng hôm đó vẫn uống, và không bị coi là đang chờ lịch mới.
+    let night = oct(20, 1, 0), early = PastDoses.outOfStock([], current: schedule, lastTaken: key(3, .sang), now: night, times: .standard, calendar: vnCal)
+    #expect(!PastDoses.isWaiting(early, now: night))
+    #expect(snap(early, total: 33).status(of: key(20, .sang), now: oct(20, 8, 1)).map { if case .due = $0 { true } else { false } } == true)
+    #expect(snap(early, total: 33).adherence(days: 20, now: night) == (3, 3))
+    // Mua ngay trong ngày: chưa có khoảng trống nào để ghi.
+    #expect(PastDoses.outOfStock([], current: schedule, lastTaken: key(3, .sang), now: oct(3, 8, 10), times: .standard, calendar: vnCal).isEmpty)
 }

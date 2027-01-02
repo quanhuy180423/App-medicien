@@ -16,7 +16,7 @@ struct LoginView: View {
     @State private var errorText: String?
     @State private var mismatch: AccountRecord.Decision?
 
-    private static let failedText = "Chưa đăng nhập được. Hãy kiểm tra tài khoản Apple trên máy rồi thử lại."
+    private static let failedText = tr("Chưa đăng nhập được. Hãy kiểm tra tài khoản Apple trên máy rồi thử lại.")
 
     var body: some View {
         if email.flow.step == .choose { chooser } else { EmailSteps(model: email, onBack: { email.back() }) }
@@ -30,7 +30,7 @@ struct LoginView: View {
                     .frame(width: 120, height: 120)
                     .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
                     .accessibilityHidden(true)
-                Text("Nhắc uống thuốc").font(.largeTitle.weight(.bold)).multilineTextAlignment(.center)
+                Text("DoseOnce").font(.largeTitle.weight(.bold)).multilineTextAlignment(.center)
                 Text("Đăng nhập để thuốc và lịch sử uống của bạn được lưu và đồng bộ giữa các máy.")
                     .font(.title3).foregroundStyle(Color.ink2).multilineTextAlignment(.center)
                 if let errorText {
@@ -41,14 +41,14 @@ struct LoginView: View {
                     providerButton(.apple, icon: "apple.logo", foreground: .white, background: .ink)
                     // Chưa có ảnh logo "G" chính thức (Q-21): tạm dùng `globe`.
                     providerButton(.google, icon: "globe", foreground: .ink, background: .white, border: .ink2)
-                    BigButton(title: "Đăng nhập bằng Email", icon: "envelope.fill") { email.openEmail() }
+                    BigButton(title: tr("Đăng nhập bằng Email"), icon: "envelope.fill") { email.openEmail() }
                         .disabled(busy != nil)
                 }
                 if let onClose {
-                    LinkButton(title: "Quay lại", action: onClose).disabled(busy != nil)
+                    LinkButton(title: tr("Quay lại"), action: onClose).disabled(busy != nil)
                 } else {
                     // Không gọi mạng; máy đã gắn thì thành "Dùng tiếp trên máy này" (Q-31).
-                    SecondaryButton(title: "Để sau, dùng không cần tài khoản") { account.continueLocally() }
+                    SecondaryButton(title: tr("Để sau, dùng không cần tài khoản")) { account.continueLocally() }
                         .disabled(busy != nil)
                         .padding(.top, 4)
                 }
@@ -123,13 +123,13 @@ private struct OtherAccountAlert: ViewModifier {
         }
     }
 
-    private var title: String { mismatch == .otherAppleID ? "Apple ID khác" : "Tài khoản khác" }
+    private var title: String { mismatch == .otherAppleID ? tr("Apple ID khác") : tr("Tài khoản khác") }
 
     private func message(_ decision: AccountRecord.Decision) -> String {
         if case .otherAccount(let bound) = decision {
-            return "Máy này đang dùng tài khoản khác (đã gắn với \(bound.displayName)). Hãy đăng nhập đúng tài khoản đó. Dữ liệu trên máy vẫn còn nguyên."
+            return tr("Máy này đang dùng tài khoản khác (đã gắn với \(bound.displayName)). Hãy đăng nhập đúng tài khoản đó. Dữ liệu trên máy vẫn còn nguyên.")
         }
-        return "Máy này đang dùng Apple ID khác. Hãy đăng nhập bằng Apple ID đã dùng trước đó. Dữ liệu trên máy vẫn còn nguyên."
+        return tr("Máy này đang dùng Apple ID khác. Hãy đăng nhập bằng Apple ID đã dùng trước đó. Dữ liệu trên máy vẫn còn nguyên.")
     }
 }
 

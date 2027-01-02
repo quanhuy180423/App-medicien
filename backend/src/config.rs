@@ -75,7 +75,7 @@ fn smtp_from_env(get: &dyn Fn(&str) -> Option<String>, dev: bool) -> Result<Opti
         username: get("SMTP_USERNAME"),
         password: get("SMTP_PASSWORD"),
         tls,
-        from: get("SMTP_FROM").unwrap_or_else(|| "Medicine <no-reply@medicine.local>".into()),
+        from: get("SMTP_FROM").unwrap_or_else(|| "DoseOnce <no-reply@medicine.local>".into()),
     }))
 }
 

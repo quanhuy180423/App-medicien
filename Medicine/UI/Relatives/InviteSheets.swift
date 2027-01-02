@@ -37,13 +37,13 @@ struct InviteSheet: View {
         .font(.title3)
         .frame(maxWidth: .infinity, alignment: .leading)
         if account.viewingToken == nil {
-            RelativesLoginPrompt(text: "Hãy đăng nhập để mời người thân.")
+            RelativesLoginPrompt(text: tr("Hãy đăng nhập để mời người thân."))
         } else {
-            BigButton(title: creating ? "Đang tạo mã..." : "Đồng ý, tạo mã") { Task { await create() } }
+            BigButton(title: creating ? tr("Đang tạo mã...") : tr("Đồng ý, tạo mã")) { Task { await create() } }
                 .disabled(creating)
         }
-        SecondaryButton(title: "Không") { dismiss() }
-        if failed { WarningLine(text: "Chưa tạo được mã. Hãy kiểm tra kết nối rồi thử lại.") }
+        SecondaryButton(title: tr("Không")) { dismiss() }
+        if failed { WarningLine(text: tr("Chưa tạo được mã. Hãy kiểm tra kết nối rồi thử lại.")) }
     }
 
     private func codeStep(_ code: String, expires: Date) -> some View {
@@ -69,12 +69,12 @@ struct InviteSheet: View {
                     }
                 } else {
                     Text("Mã đã hết hạn.").font(.title2.weight(.bold))
-                        .onAppear { AccessibilityNotification.Announcement("Mã đã hết hạn.").post() }
-                    BigButton(title: creating ? "Đang tạo mã..." : "Tạo mã mới") { Task { await create() } }
+                        .onAppear { AccessibilityNotification.Announcement(tr("Mã đã hết hạn.")).post() }
+                    BigButton(title: creating ? tr("Đang tạo mã...") : tr("Tạo mã mới")) { Task { await create() } }
                         .disabled(creating)
-                    if failed { WarningLine(text: "Chưa tạo được mã. Hãy kiểm tra kết nối rồi thử lại.") }
+                    if failed { WarningLine(text: tr("Chưa tạo được mã. Hãy kiểm tra kết nối rồi thử lại.")) }
                 }
-                SecondaryButton(title: "Xong") { dismiss() }
+                SecondaryButton(title: tr("Xong")) { dismiss() }
             }
         }
     }
@@ -117,11 +117,11 @@ struct RedeemSheet: View {
             VStack(spacing: 20) {
                 Text("Nhập mã mời").font(.largeTitle.weight(.bold)).multilineTextAlignment(.center)
                 if account.viewingToken == nil {
-                    RelativesLoginPrompt(text: "Hãy đăng nhập để xem thuốc của người thân.")
+                    RelativesLoginPrompt(text: tr("Hãy đăng nhập để xem thuốc của người thân."))
                 } else {
                     form
                 }
-                LinkButton(title: "Quay lại") { dismiss() }
+                LinkButton(title: tr("Quay lại")) { dismiss() }
             }
             .padding(16)
             .frame(maxWidth: .infinity)
@@ -154,7 +154,7 @@ struct RedeemSheet: View {
         ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
             if i == 0 { WarningLine(text: line) } else { Text(line).font(.title3.weight(.semibold)).foregroundStyle(Color.ink2) }
         }
-        BigButton(title: linking ? "Đang liên kết..." : "Liên kết") { Task { await redeem() } }
+        BigButton(title: linking ? tr("Đang liên kết...") : tr("Liên kết")) { Task { await redeem() } }
             .disabled(linking)
     }
 
@@ -165,8 +165,8 @@ struct RedeemSheet: View {
         }
     }
 
-    private static let badCode = "Mã không đúng hoặc đã hết hạn. Hãy xin mã mới."
-    private static let badName = "Hãy nhập tên gọi từ 1 đến 30 ký tự."
+    private static let badCode = tr("Mã không đúng hoặc đã hết hạn. Hãy xin mã mới.")
+    private static let badName = tr("Hãy nhập tên gọi từ 1 đến 30 ký tự.")
 
     private func redeem() async {
         guard let token = account.viewingToken else { return }
@@ -183,13 +183,13 @@ struct RedeemSheet: View {
             switch (status, error) {
             case (400, "invite_invalid"): show([Self.badCode])
             case (400, _): show([Self.badName])
-            case (409, "own_invite"): show(["Đây là mã của chính bạn."])
-            case (409, "viewer_limit"): show(["Người này đã có đủ 5 người xem."])
+            case (409, "own_invite"): show([tr("Đây là mã của chính bạn.")])
+            case (409, "viewer_limit"): show([tr("Người này đã có đủ 5 người xem.")])
             case (429, _): show([EmailText.tooMany, EmailText.retryHint(seconds: retryAfter ?? 60)])
-            default: show(["Chưa liên kết được. Hãy kiểm tra kết nối rồi thử lại."])
+            default: show([tr("Chưa liên kết được. Hãy kiểm tra kết nối rồi thử lại.")])
             }
         } catch {
-            show(["Chưa liên kết được. Hãy kiểm tra kết nối rồi thử lại."])
+            show([tr("Chưa liên kết được. Hãy kiểm tra kết nối rồi thử lại.")])
         }
     }
 

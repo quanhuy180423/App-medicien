@@ -103,41 +103,60 @@ extension Snapshot {
     /// Số lần reo đã tới (`≤ now`); 0 khi chưa tới giờ cữ.
     public func ringNumber(of key: DoseKey, now: Date) -> Int { ringTimes(of: key).filter { $0 <= now }.count }
 
-    // ponytail: 3 ngày × 3 cữ × maxRings (tối đa 5) = 45 báo thức; nếu AlarmKit giới hạn thấp hơn thì giảm `horizonDays`.
-    public static let alarmHorizonDays = 3
+    // ponytail: 3 ngày × 3 cữ × maxRings (tối đa 5) = 45 báo thức. Apple không công bố trần (vượt thì AlarmKit báo
+    // `maximumLimitReached`); nếu gặp thì giảm hai số này.
+    static let alarmHorizonDays = 3
+    static let maxAlarms = 45
+    /// Đủ cho thuốc thưa nhất (`DayRule.everyRange`) có chuông của lần sau ngay khi vừa ghi lần này.
+    public static let maxAlarmDays = 31
 
-    public func alarmOccurrences(now: Date, horizonDays: Int = alarmHorizonDays) -> [AlarmOccurrence] {
+    public func alarmOccurrences(now: Date, horizonDays: Int = maxAlarmDays) -> [AlarmOccurrence] {
+        alarmPlan(now: now, horizonDays: horizonDays).alarms
+    }
+
+    /// Luôn đủ `alarmHorizonDays` ngày đầu; còn chỗ trong `maxAlarms` thì đặt tiếp từng ngày trọn, để thuốc uống mỗi tuần vẫn
+    /// reo dù cả tuần không ai mở app. `days`: số ngày đã được phủ.
+    private func alarmPlan(now: Date, horizonDays: Int) -> (alarms: [AlarmOccurrence], days: Int) {
         let today = DayStamp(now, calendar: calendar)
         var result: [AlarmOccurrence] = []
         for offset in 0..<max(horizonDays, 0) {
-            for slot in Slot.allCases {
-                let key = DoseKey(day: today.adding(days: offset, calendar: calendar), slot: slot)
-                // Xét tại giờ của chính cữ đó: bỏ lỡ cữ trước thì viên thuốc dồn sang cữ này mà không ai mở app để đặt lại.
-                // Uống rồi thì lần đặt lại ngay sau đó huỷ phần thừa.
-                switch status(of: key, now: max(now, key.start(times: times, calendar: calendar))) {
-                case .notYet, .due, .snoozed: break
-                default: continue
-                }
-                for (fire, kind) in ringChain(of: key) where fire > now {
-                    result.append(AlarmOccurrence(id: key.alarmID(kind, fireDate: fire), key: key, fireDate: fire, kind: kind))
-                }
+            let more = alarms(on: today.adding(days: offset, calendar: calendar), now: now)
+            if offset >= Self.alarmHorizonDays, result.count + more.count > Self.maxAlarms { return (result, offset) }
+            result += more
+        }
+        return (result, max(horizonDays, 0))
+    }
+
+    private func alarms(on day: DayStamp, now: Date) -> [AlarmOccurrence] {
+        var result: [AlarmOccurrence] = []
+        for slot in Slot.allCases {
+            let key = DoseKey(day: day, slot: slot)
+            // Xét tại giờ của chính cữ đó: bỏ lỡ cữ trước thì viên thuốc dồn sang cữ này mà không ai mở app để đặt lại.
+            // Uống rồi thì lần đặt lại ngay sau đó huỷ phần thừa.
+            switch ringStatus(of: key, now: max(now, key.start(times: times, calendar: calendar))) {
+            case .notYet, .due, .snoozed: break
+            default: continue
+            }
+            for (fire, kind) in ringChain(of: key) where fire > now {
+                result.append(AlarmOccurrence(id: key.alarmID(kind, fireDate: fire), key: key, fireDate: fire, kind: kind))
             }
         }
         return result.sorted { $0.fireDate < $1.fireDate }
     }
 
-    /// Giờ cữ đầu tiên của mỗi ngày sau tầm đặt báo thức: báo thức chỉ được đặt tiếp khi app chạy, nên máy để yên
-    /// quá `alarmHorizonDays` ngày thì cần lời nhắc mở app thay vì im hẳn.
-    // ponytail: hết `days` ngày nữa thì im hẳn; cần nhắc mãi thì dùng BGAppRefreshTask để đặt tiếp báo thức.
+    /// Giờ cữ đầu tiên của `days` ngày có thuốc sau tầm đặt báo thức: báo thức chỉ được đặt tiếp khi app chạy, nên máy để yên
+    /// quá lâu thì cần lời nhắc mở app thay vì im hẳn.
+    // ponytail: hết chừng đó ngày (dò tối đa 60 ngày) thì im hẳn; cần nhắc mãi thì dùng BGAppRefreshTask để đặt tiếp báo thức.
     public func openAppReminders(now: Date, days: Int = 7) -> [Date] {
         let today = DayStamp(now, calendar: calendar)
-        return (0..<max(days, 0)).compactMap { offset in
-            let day = today.adding(days: Self.alarmHorizonDays + offset, calendar: calendar)
+        let covered = alarmPlan(now: now, horizonDays: Self.maxAlarmDays).days
+        return Array((0..<60).lazy.compactMap { offset -> Date? in
+            let day = today.adding(days: covered + offset, calendar: calendar)
             return Slot.allCases.map { DoseKey(day: day, slot: $0) }.first { key in
                 let start = key.start(times: times, calendar: calendar)
                 return !scheduledMeds(at: key, now: start).isEmpty
             }?.start(times: times, calendar: calendar)
-        }
+        }.prefix(max(days, 0)))
     }
 
     /// Ruling F/J: không bao giờ huỷ báo thức đang reo (giờ reo đã qua nên không còn trong kế hoạch);
@@ -151,7 +170,7 @@ extension Snapshot {
                 changes.cancel.append(alarm.id)
             } else if let fire = alarm.fireDate,
                       let key = DoseKey.resolve(alarmID: alarm.id, fireDate: fire, times: times, calendar: calendar),
-                      status(of: key, now: now) != .due {
+                      ringStatus(of: key, now: now) != .due {
                 // Cữ đã được trả lời (uống, hoãn, uống thiếu) hoặc đã hết hạn: tắt; còn chờ thì để reo tiếp.
                 changes.stop.append(alarm.id)
             }
@@ -166,7 +185,7 @@ extension Snapshot {
         for alarm in existing where alarm.isAlerting && !opened.contains(alarm.id) {
             if let fire = alarm.fireDate,
                let key = DoseKey.resolve(alarmID: alarm.id, fireDate: fire, times: times, calendar: calendar),
-               status(of: key, now: now) == .due {
+               ringStatus(of: key, now: now) == .due {
                 return (alarm.id, key)
             }
         }
