@@ -4,8 +4,8 @@ import SwiftUI
 
 /// Hộp thoại Google bằng ASWebAuthenticationSession, không SDK. Không ghi log `code` hay token.
 enum GoogleSignIn {
-    static let failedText = "Chưa đăng nhập được bằng Google. Hãy thử lại."
-    static let notReadyText = "Đăng nhập bằng Google chưa sẵn sàng trên bản này."
+    static let failedText = tr("Chưa đăng nhập được bằng Google. Hãy thử lại.")
+    static let notReadyText = tr("Đăng nhập bằng Google chưa sẵn sàng trên bản này.")
     /// Giá trị công khai, khai báo ở build setting `GOOGLE_CLIENT_ID` (AC-86); rỗng = chưa sẵn sàng.
     static let clientID = Bundle.main.object(forInfoDictionaryKey: "GoogleClientID") as? String ?? ""
 

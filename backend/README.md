@@ -20,6 +20,9 @@ APP_ENV=dev APPLE_JWKS_URL=http://127.0.0.1:8081/jwks.json cargo run
 ```
 Chạy app Debug với tham số `-fakeAppleSub userA` (Simulator gọi được `http://127.0.0.1:8080`), rồi bấm "Đăng nhập bằng Apple": bỏ qua hộp thoại Apple, `sub` = `userA`. Thiếu giá trị, rỗng hoặc chỉ khoảng trắng thì bỏ qua tham số. Nếu đổi bundle id thì đặt `APPLE_BUNDLE_ID` cho khớp (token thử dùng bundle id của app).
 
+## Đưa lên máy chủ thật
+Xem [deploy/README.md](deploy/README.md) (Docker Compose: Caddy HTTPS, backend, MongoDB, sao lưu).
+
 ## Biến môi trường
 | Biến | Mặc định | Ghi chú |
 |------|----------|---------|
@@ -34,12 +37,14 @@ Chạy app Debug với tham số `-fakeAppleSub userA` (Simulator gọi được
 | `OTP_MAX_ATTEMPTS` | `5` | số lần nhập sai tối đa cho mỗi mã (>= 1) |
 | `OTP_RESEND_SECONDS` | `60` | giãn cách giữa hai lần gửi thành công cho cùng email (>= 0) |
 | `OTP_MAX_PER_HOUR` | `5` | số lần gửi thành công tối đa mỗi email trong cửa sổ trượt 3600 giây (>= 1) |
+| `CLIENT_IP_HEADER` | (không đặt) | tên header chứa IP khách do proxy của mình đặt, vd. `X-Forwarded-For` (lấy phần tử cuối). Không đặt thì không giới hạn theo IP. CHỈ đặt khi backend nằm sau proxy, nếu không ai cũng giả được IP |
+| `OTP_MAX_PER_IP_HOUR` | `30` | số lần xin mã tối đa mỗi IP (IPv6: mỗi dải /64) trong 3600 giây, tính cả lần gửi thư hỏng; vượt thì 429 kèm `Retry-After`. Đếm trong bộ nhớ, khởi động lại là đếm lại (>= 1) |
 | `EMAIL_PEPPER` | dev: giá trị cố định không bí mật; ngoài dev có `SMTP_HOST` thì BẮT BUỘC | khoá trộn vào băm email và OTP. ĐỔI GIÁ TRỊ = mọi tài khoản Email cũ không đăng nhập được nữa (định danh là băm có khoá) |
 | `SMTP_HOST` | (không đặt) | không đặt thì gửi mã trả 503 `email_unavailable` |
 | `SMTP_PORT` | `587` | |
 | `SMTP_TLS` | `starttls` | `starttls`, `tls` hoặc `none`; `none` (không mã hoá) chỉ khi `APP_ENV=dev` |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | (không đặt) | đặt cả hai thì đăng nhập SMTP |
-| `SMTP_FROM` | `Medicine <no-reply@medicine.local>` | người gửi |
+| `SMTP_FROM` | `DoseOnce <no-reply@medicine.local>` | người gửi |
 | `GOOGLE_CLIENT_ID` | (không đặt) | `aud` bắt buộc của Google ID token. Không đặt thì `POST /v1/auth/google` trả 503 `google_unavailable` (thân sai vẫn 400); backend vẫn chạy |
 | `GOOGLE_JWKS_URL` | `https://www.googleapis.com/oauth2/v3/certs` | đặt khi `APP_ENV` khác `dev` thì backend từ chối khởi động |
 
@@ -103,7 +108,7 @@ Tài khoản là cặp (nhà cung cấp, định danh): `(apple, sub)`, `(email,
 - Thư tiếng Việt, chứa đúng một chuỗi 6 chữ số và hạn "N phút".
 - Mã dùng một lần; mã mới thay mã cũ (mã cũ thành `otp_expired`); tối đa `OTP_MAX_ATTEMPTS` lần nhập sai mỗi mã (khoá theo mã, không khoá email: xin mã mới là thử lại được; 400 không tính lượt).
 - Thứ tự kiểm khi xác nhận: (1) định dạng sai (thân hỏng, thiếu trường, email sai, `code` không phải chuỗi 6 chữ số, kể cả số JSON hay có khoảng trắng) thì 400; (2) mã không còn dùng được (chưa từng yêu cầu, hết hạn, đã dùng, bị mã mới thay, quá số lần thử) thì 401 `otp_expired` dù gõ đúng hay sai; (3) còn dùng được mà khác mã thì 401 `otp_invalid`.
-- Giới hạn gửi theo email (chỉ lần gửi THÀNH CÔNG được đếm): giãn cách `OTP_RESEND_SECONDS` và `OTP_MAX_PER_HOUR` trong cửa sổ trượt 3600 giây. Vi phạm thì 429 `rate_limited` kèm header `Retry-After: <giây, làm tròn lên, >= 1>` (vi phạm cả hai thì lấy giá trị lớn hơn); không gửi thư, mã trước vẫn dùng được.
+- Giới hạn gửi theo email (chỉ lần gửi THÀNH CÔNG được đếm): giãn cách `OTP_RESEND_SECONDS` và `OTP_MAX_PER_HOUR` trong cửa sổ trượt 3600 giây. Vi phạm thì 429 `rate_limited` kèm header `Retry-After: <giây, làm tròn lên, >= 1>` (vi phạm cả hai thì lấy giá trị lớn hơn); không gửi thư, mã trước vẫn dùng được. Có `CLIENT_IP_HEADER` thì thêm giới hạn `OTP_MAX_PER_IP_HOUR` theo IP, cùng mã lỗi.
 - Gửi thư lỗi hay chưa cấu hình SMTP thì 503 `email_unavailable`: mã cũ giữ nguyên, không tính vào giãn cách hay giờ; gửi lại ngay khi SMTP chạy được, không cần khởi động lại. Mongo dừng thì `db_unavailable` (kiểm trước SMTP); thân sai định dạng vẫn 400.
 
 Mã lỗi mới:
@@ -168,6 +173,7 @@ Kéo luôn trả đủ `kind`, `id`, `deleted` (true/false) và `data` (chỉ kh
 | `dose_snooze` | DoseSnooze | idem | `dayID`, `slotRaw` như trên |
 | `skip_record` | SkipRecord | idem | `dayID`, `slotRaw` như trên |
 | `slot_times` | cài đặt giờ cữ | cố định `"slot_times"` | `data` là đối tượng |
+| `care_record` | CareRecord (tab Sức khoẻ: thuốc khi cần, số đo, tái khám, thẻ khẩn cấp) | UUID của bản ghi | `typeRaw`, `payload` là chuỗi không rỗng; server không đọc bên trong và không trả cho người thân |
 
 - Id duy nhất theo (tài khoản, `kind`, `id`): hai tài khoản đẩy cùng id thì mỗi bên một bản riêng (200, không biết nhau). `GET /v1/records/...` với id của người khác, id lạ hay `kind` lạ đều 404 `not_found` cùng một thân. Id bia mộ trả 200 với `deleted:true`.
 - Push là idempotent: đẩy lại cùng lô (hay bia mộ lặp lại) luôn 200, không nhân đôi, và nếu nội dung không đổi thì không sinh thay đổi mới ở lần kéo.
@@ -183,7 +189,7 @@ Kéo luôn trả đủ `kind`, `id`, `deleted` (true/false) và `data` (chỉ kh
 ### Quy tắc xung đột (do server áp dụng)
 1. `intake_record` chỉ thêm: id đã có (sống hay bia mộ) thì bản đẩy sau bị bỏ qua (200), không bao giờ sửa. Hai id khác nhau cùng `medID`+`dayID`+`slotRaw` đều được giữ và đều được kéo (app tự cảnh báo trùng liều).
 2. Bia mộ theo id, vĩnh viễn: bản ghi có bia mộ không hồi sinh dù đẩy sau (bản sửa, lô cũ, hay bia mộ đến trước bản ghi). Chỉ xoá đúng id đó; server KHÔNG xoá con khi cha bị xoá: app phải tự đẩy bia mộ cho từng con.
-3. Các loại còn lại (`prescription`, `course`, `medication`, `dose_snooze`, `skip_record`, `slot_times`): bản server nhận sau cùng thắng (không dùng đồng hồ máy). `dose_snooze`/`skip_record` có id riêng (app nên đặt id ổn định theo cữ nếu muốn "cùng cữ" thành một bản ghi).
+3. Các loại còn lại (`prescription`, `course`, `medication`, `dose_snooze`, `skip_record`, `slot_times`, `care_record`): bản server nhận sau cùng thắng (không dùng đồng hồ máy). `dose_snooze`/`skip_record` có id riêng (app nên đặt id ổn định theo cữ nếu muốn "cùng cữ" thành một bản ghi).
 4. Cữ đã có `intake_record` thì `dose_snooze`/`skip_record` của cữ đó vẫn được lưu và kéo như mọi bản ghi; việc bỏ qua chúng khi tính trạng thái là của app (MedicineCore), server không lọc.
 5. Hai `course` mở trong cùng một `prescription` được giữ cả hai; server không tự đóng đợt nào.
 
@@ -238,7 +244,7 @@ Mọi endpoint cần `Authorization: Bearer <session_token>`; thiếu/sai 401 `u
  "window_start":"2026-12-17",
  "slot_times":{"sang":{"hour":7,"minute":0},"trua":{"hour":12,"minute":0},"toi":{"hour":19,"minute":0}},
  "meds":[{"id":"<UUID>","courseID":"<UUID>","name":"Huyết áp","slotDoses":{"sang":1},"pastDoses":[{"until":787000000.0,"slotDoses":{"toi":1}}],"totalPills":60,
-          "startDate":786000000.0,"endDate":788000000.0,"pillsTakenBefore":12,"plannedDoses":14}],
+          "startDate":786000000.0,"endDate":788000000.0,"pillsTakenBefore":12,"plannedDoses":14,"person":"Bà Lan"}],
  "intakes":[{"medID":"<UUID>","dayID":"2026-12-24","slotRaw":"sang","takenAt":788000000.0,"pills":1}],
  "snoozes":[{"dayID":"2026-12-24","slotRaw":"trua","until":788000600.0}],
  "skips":[{"dayID":"2026-12-23","slotRaw":"toi"}]}
@@ -247,6 +253,7 @@ Mọi endpoint cần `Authorization: Bearer <session_token>`; thiếu/sai 401 `u
 - `pastDoses` (AC-132): lịch cữ cũ, mỗi mục áp cho các cữ trước `until`; vắng nếu thuốc chưa từng đổi cữ hoặc dữ liệu từ app cũ. Dựng `MedPlan.past` như `Medication.plan`.
 - `slot_times` `null` = giờ cữ mặc định. `time_zone`, `synced_at` `null` = máy chủ dữ liệu chưa checkpoint: không kết luận gì về cữ chưa ghi.
 - `meds`: thuốc của đợt đang mở (không có `endDate`) và của đợt kết thúc trong khoảng 8 ngày gần đây. Không ảnh, không tên nhóm, ghi chú hay đánh giá. Tab "hôm nay" chỉ lấy thuốc không có `endDate`; phần 7 ngày lấy tất cả.
+- `person` (AC-180): người uống khi nhiều người dùng chung máy, lấy từ nhóm thuốc; vắng = chủ máy. Đây là trường duy nhất của nhóm thuốc mà người xem nhận được.
 - `plannedDoses`: lấy từ đợt của thuốc, chỉ có ở đợt "Dùng lại" (vắng nếu không có). Thuốc có trường này không báo sắp hết, như máy chủ dữ liệu (AC-114).
 - `intakes`/`snoozes`/`skips` chỉ từ `dayID >= window_start` (dư một ngày để đủ mọi múi giờ; app tự cắt còn 7 ngày theo `time_zone`).
 - Dựng `MedPlan`: `totalPills` = `totalPills - pillsTakenBefore`, rồi nạp `intakes`; số viên còn khi đó khớp máy chủ dữ liệu. `spacing` = `.off` (màn xem không cảnh báo giãn cách). `startKey`/`endKey`/`startDay` tính như `Medication.plan` bằng lịch theo `time_zone`.

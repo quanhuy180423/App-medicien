@@ -773,10 +773,11 @@ async fn last_push_wins_for_editable_kinds() {
             "dose_snooze" => rec(kind, "id1", json!({"dayID": "2026-11-18", "slotRaw": "sang", "until": clock, "n": n})),
             "skip_record" => rec(kind, "id1", json!({"dayID": "2026-11-18", "slotRaw": "sang", "at": clock, "n": n})),
             "slot_times" => rec(kind, "slot_times", json!({"sang": n, "editedAt": clock})),
+            "care_record" => rec(kind, "id1", json!({"typeRaw": "reading", "at": n, "payload": "e30="})),
             _ => rec(kind, "id1", json!({"n": n, "editedAt": clock})),
         }
     };
-    for kind in ["medication", "prescription", "course", "dose_snooze", "skip_record", "slot_times"] {
+    for kind in ["medication", "prescription", "course", "dose_snooze", "skip_record", "slot_times", "care_record"] {
         // Bản 2 có đồng hồ muộn hơn nhưng đẩy trước; bản 1 (đồng hồ sớm hơn) đẩy sau cùng thì thắng (theo thứ tự server nhận).
         assert_eq!(env.push(&d1, &[v(kind, 10, "2026-11-18T01:00:00Z")]).await.0, 200);
         assert_eq!(env.push(&d2, &[v(kind, 20, "2026-11-18T09:00:00Z")]).await.0, 200);
@@ -810,7 +811,8 @@ async fn invalid_batches_are_rejected_whole_and_size_limit() {
     let no_data = json!({"kind": "medication", "id": "x"});
     let bad_kind = rec("thuoc", "x", json!({}));
     let bad_single = rec("slot_times", "khac", json!({}));
-    for bad in [no_id, bad_day, bad_day2, bad_slot, neg, neg_med, no_data, bad_kind, bad_single] {
+    let bad_care = rec("care_record", "x", json!({"typeRaw": "reading", "payload": 5}));
+    for bad in [bad_care, no_id, bad_day, bad_day2, bad_slot, neg, neg_med, no_data, bad_kind, bad_single] {
         let mut batch = good.to_vec();
         batch.push(bad.clone());
         assert_err(&env.push(&t, &batch).await, 400, "validation_failed");
@@ -1172,6 +1174,39 @@ async fn otp_rate_limits_with_retry_after() {
     env.cleanup().await;
 }
 
+// Giới hạn theo IP: nhiều email khác nhau từ cùng một nơi
+#[tokio::test]
+async fn otp_rate_limit_per_ip() {
+    let from = async |env: &Env, ip: &str, email: &str| {
+        let r = env.http.post(format!("{}{REQ}", env.base)).header("X-Forwarded-For", ip).body(json!({"email": email}).to_string()).send().await.unwrap();
+        (r.status().as_u16(), r.headers().get("retry-after").map(|h| h.to_str().unwrap().parse::<u64>().unwrap()))
+    };
+    let env = Env::start_cfg(&mongo_uri(), |c| {
+        c.client_ip_header = Some("X-Forwarded-For".into());
+        c.otp_max_per_ip_hour = 2;
+    })
+    .await;
+    assert_eq!(from(&env, "203.0.113.7", "a@b.co").await.0, 200);
+    assert_eq!(from(&env, "203.0.113.7", "a@b.co").await.0, 429); // bị chặn theo email: không tốn lượt của IP
+    assert_eq!(from(&env, "9.9.9.9, 203.0.113.7", "b@b.co").await.0, 200);
+    let (status, retry) = from(&env, "8.8.8.8, 203.0.113.7", "c@b.co").await; // khai IP giả phía trước không thoát
+    assert_eq!(status, 429);
+    assert!((3590..=3600).contains(&retry.unwrap()), "{retry:?}");
+    assert_eq!(env.mails(), 2);
+    assert_eq!(from(&env, "203.0.113.8", "c@b.co").await.0, 200); // nơi khác không bị ảnh hưởng
+    // gửi thư hỏng vẫn tính lượt của IP
+    env.mailer.fail.store(true, Ordering::SeqCst);
+    assert_eq!(from(&env, "203.0.113.8", "d@b.co").await.0, 503);
+    assert_eq!(from(&env, "203.0.113.8", "e@b.co").await.0, 429);
+    env.cleanup().await;
+
+    // không khai header tin cậy thì bỏ qua header, không giới hạn theo IP
+    let env = Env::start_cfg(&mongo_uri(), |c| c.otp_max_per_ip_hour = 1).await;
+    assert_eq!(from(&env, "203.0.113.7", "a@b.co").await.0, 200);
+    assert_eq!(from(&env, "203.0.113.7", "b@b.co").await.0, 200);
+    env.cleanup().await;
+}
+
 // AC-65
 #[tokio::test]
 async fn otp_mailer_failure_is_503_and_does_not_count_or_replace_code() {
@@ -1358,6 +1393,8 @@ fn config_otp_and_smtp() {
     let c = cfg_of(&[]).unwrap();
     assert_eq!((c.otp_ttl.as_secs(), c.otp_max_attempts, c.otp_resend.as_secs(), c.otp_max_per_hour), (600, 5, 60, 5));
     assert!(c.smtp.is_none());
+    assert_eq!((c.otp_max_per_ip_hour, c.client_ip_header), (30, None));
+    assert!(cfg_of(&[("OTP_MAX_PER_IP_HOUR", "0")]).is_err());
     let c = cfg_of(&[("OTP_TTL_SECONDS", "3"), ("OTP_MAX_ATTEMPTS", "2"), ("OTP_RESEND_SECONDS", "0"), ("OTP_MAX_PER_HOUR", "9")]).unwrap();
     assert_eq!((c.otp_ttl.as_secs(), c.otp_max_attempts, c.otp_resend.as_secs(), c.otp_max_per_hour), (3, 2, 0, 9));
     for (k, bad) in [("OTP_TTL_SECONDS", "0"), ("OTP_MAX_ATTEMPTS", "0"), ("OTP_MAX_PER_HOUR", "0"), ("OTP_RESEND_SECONDS", "-1"), ("OTP_TTL_SECONDS", "x"), ("SMTP_PORT", "70000")] {
@@ -1915,10 +1952,10 @@ async fn viewer_reads_only_needed_data_and_cannot_touch_it() {
     let medication = |id: &str, c: &str| rec("medication", id, json!({"courseID": c, "name": id, "photo": "QU5I", "totalPills": 100, "slotDoses": {"sang": 2}, "startDate": app_date(100), "spacingMinHours": 4.0}));
     let taken = |id: &str, med: &str, back: i64| rec("intake_record", id, json!({"medID": med, "dayID": day_back(back), "slotRaw": "sang", "takenAt": app_date(back), "pills": 2}));
     assert_eq!(env.push(&owner, &[
-        rec("prescription", "p1", json!({"name": "ten-nhom-benh"})),
+        rec("prescription", "p1", json!({"name": "ten-nhom-benh", "person": "Bà Lan"})),
         course("open", None), course("recent", Some(app_date(3))), course("old", Some(app_date(30))),
         // AC-114: "open" là đợt "Dùng lại" (có `plannedDoses`); "recent" thì không.
-        rec("course", "open", json!({"startDate": app_date(100), "endDate": null, "plannedDoses": 14, "note": "ghi-chu-rieng", "rating": 3})),
+        rec("course", "open", json!({"prescriptionID": "p1", "startDate": app_date(100), "endDate": null, "plannedDoses": 14, "note": "ghi-chu-rieng", "rating": 3})),
         medication("A", "open"), medication("B", "recent"), medication("C", "old"), medication("orphan", "none"),
         // AC-132: A đã đổi cữ (có lịch cũ); B là dữ liệu cũ không có trường này.
         rec("medication", "A", json!({"courseID": "open", "name": "A", "photo": "QU5I", "totalPills": 100, "slotDoses": {"sang": 2}, "pastDoses": [{"until": app_date(3), "slotDoses": {"toi": 1}}], "startDate": app_date(100), "spacingMinHours": 4.0})),
@@ -1927,6 +1964,7 @@ async fn viewer_reads_only_needed_data_and_cannot_touch_it() {
         rec("skip_record", "k1", json!({"dayID": day_back(2), "slotRaw": "toi", "at": 1.0})),
         rec("skip_record", "k0", json!({"dayID": day_back(20), "slotRaw": "toi", "at": 1.0})),
         rec("dose_snooze", "z1", json!({"dayID": day_back(0), "slotRaw": "sang", "until": app_date(0)})),
+        rec("care_record", "c1", json!({"typeRaw": "card", "at": 1.0, "payload": "RIENG_TU"})),
         rec("slot_times", "slot_times", json!({"sang": {"hour": 7, "minute": 0}, "trua": {"hour": 12, "minute": 0}, "toi": {"hour": 19, "minute": 0}})),
     ]).await.0, 200);
     // `i-del` đã đẩy trước bia mộ trong cùng lô nên bị xoá: không được cộng vào số viên đã uống.
@@ -1940,8 +1978,11 @@ async fn viewer_reads_only_needed_data_and_cannot_touch_it() {
     assert_eq!(meds.len(), 2, "{v}");
     let mut keys: Vec<&String> = meds[0].as_object().unwrap().keys().collect();
     keys.sort();
-    assert_eq!(keys, ["courseID", "id", "name", "pastDoses", "pillsTakenBefore", "plannedDoses", "slotDoses", "startDate", "totalPills"]);
+    assert_eq!(keys, ["courseID", "id", "name", "pastDoses", "person", "pillsTakenBefore", "plannedDoses", "slotDoses", "startDate", "totalPills"]);
     assert_eq!(meds[0]["plannedDoses"], 14);
+    // AC-180: tên người uống, lấy qua nhóm thuốc của đợt; thuốc của chủ máy thì vắng.
+    assert_eq!(meds[0]["person"], "Bà Lan");
+    assert!(meds[1].get("person").is_none());
     assert!(meds[1].get("plannedDoses").is_none());
     assert!(meds[0]["pastDoses"][0]["until"].is_number());
     assert_eq!(meds[0]["pastDoses"][0]["slotDoses"], json!({"toi": 1}));
@@ -1952,6 +1993,7 @@ async fn viewer_reads_only_needed_data_and_cannot_touch_it() {
     assert_eq!(v["skips"], json!([{"dayID": day_back(2), "slotRaw": "toi"}]));
     assert_eq!(v["snoozes"].as_array().unwrap().len(), 1);
     assert_eq!(v["slot_times"]["sang"], json!({"hour": 7, "minute": 0}));
+    assert!(!v.to_string().contains("RIENG_TU"), "sổ sức khoẻ không được lộ cho người thân");
     assert_eq!(v["window_start"], day_back(7).as_str());
     let text = v.to_string();
     for leak in ["QU5I", "photo", "ghi-chu-rieng", "rating", "ten-nhom-benh", owner.as_str(), owner_id.as_str(), "account_id"] {

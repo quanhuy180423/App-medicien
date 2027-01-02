@@ -44,6 +44,8 @@ public enum SyncKind: String, Codable, Sendable, CaseIterable {
     case prescription, course, medication
     case intakeRecord = "intake_record", doseSnooze = "dose_snooze", skipRecord = "skip_record"
     case slotTimes = "slot_times"
+    /// Mọi bản ghi của tab Sức khoẻ (`CarePayload`).
+    case careRecord = "care_record"
 
     var order: Int { Self.allCases.firstIndex(of: self)! }
 }
@@ -96,6 +98,8 @@ public struct SyncPage: Decodable, Sendable {
     public var changes: [SyncChange]
     public var cursor: String
     public var hasMore: Bool
+    /// Trang có loại bản ghi mà bản app này chưa biết (từ bản mới hơn); đã bỏ qua để không chặn các liều uống đi cùng.
+    public var skippedUnknown = false
 
     public init(changes: [SyncChange], cursor: String, hasMore: Bool) {
         self.changes = changes
@@ -104,6 +108,25 @@ public struct SyncPage: Decodable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey { case changes, cursor, hasMore = "has_more" }
+
+    /// nil khi `kind` chưa biết; loại đã biết mà hỏng thì vẫn ném lỗi.
+    private struct Known: Decodable {
+        var change: SyncChange?
+
+        init(from decoder: Decoder) throws {
+            let kind = try decoder.container(keyedBy: SyncChange.CodingKeys.self).decode(String.self, forKey: .kind)
+            change = SyncKind(rawValue: kind) == nil ? nil : try SyncChange(from: decoder)
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let all = try c.decode([Known].self, forKey: .changes)
+        changes = all.compactMap(\.change)
+        skippedUnknown = changes.count < all.count
+        cursor = try c.decode(String.self, forKey: .cursor)
+        hasMore = try c.decode(Bool.self, forKey: .hasMore)
+    }
 }
 
 public enum SyncError: Error, Equatable, Sendable {
@@ -157,17 +180,18 @@ public enum Sync {
     }
 
     /// Kéo mọi trang sau `cursor`. Chỉ trả con trỏ mới khi đã kéo xong hết, để app lưu con trỏ sau khi áp dụng.
-    public static func pullAll(from cursor: String?, via transport: some SyncTransport) async throws -> (changes: [SyncChange], cursor: String?) {
-        var cursor = cursor, all: [SyncChange] = []
+    public static func pullAll(from cursor: String?, via transport: some SyncTransport) async throws -> (changes: [SyncChange], cursor: String?, skippedUnknown: Bool) {
+        var cursor = cursor, all: [SyncChange] = [], skipped = false
         while true {
             let page = try await transport.pull(cursor: cursor)
             all += page.changes
+            skipped = skipped || page.skippedUnknown
             let advanced = page.cursor != cursor
             cursor = page.cursor
             // Con trỏ không tiến mà vẫn báo còn: dừng để không lặp mãi.
             if !page.hasMore || !advanced { break }
         }
-        return (latest(all), cursor)
+        return (latest(all), cursor, skipped)
     }
 
     /// Mỗi bản ghi giữ thay đổi sau cùng (server nhận sau cùng thắng); xếp cha trước con.

@@ -150,6 +150,21 @@ func relativeConcludesOnlyAfterSyncPastDoseTime(synced: String, expected: String
     }
 }
 
+/// Một máy hai người: người xem phải biết ai chưa uống, không đoán từ "1 trên 2 loại".
+@Test func relativeNamesWhoTookWhat() throws {
+    let meds = [json(med, pills: 1), json(other, name: "Canxi", extra: #","person":"Bà Lan""#)]
+    let b = try #require(try board(synced: "2026-12-24T04:00:00Z", meds: meds,
+                                   intakes: [taken(other, "2026-12-24", "sang", "2026-12-24T01:05:00Z")]))
+    #expect(b.today[0].people.map(\.who) == ["", "Bà Lan"])
+    #expect(b.today[0].people.map { b.text($0.status) } == ["Chưa ghi uống (tính đến 11:00)", "Đã uống lúc 08:05"])
+    #expect(b.today[0].people.map(\.medNames) == [["Huyết áp"], ["Canxi"]])
+    // Cữ chỉ có thuốc của một người khác chủ máy vẫn phải nói là của ai.
+    let one = try #require(try board(synced: "2026-12-24T04:00:00Z", meds: [json(other, name: "Canxi", pills: 2, extra: #","person":"Bà Lan""#)]))
+    #expect(one.today[0].people.map(\.who) == ["Bà Lan"])
+    #expect(one.lowStock.map(\.text) == ["Canxi (Bà Lan) chỉ còn đủ 2 ngày"])
+    #expect(try #require(try board(synced: "2026-12-24T04:00:00Z")).today[0].people.isEmpty)
+}
+
 @Test func inviteTexts() {
     #expect(InviteText.sanitizedCode("0471 8265 9") == "04718265")
     #expect(InviteText.name("   ") == nil)

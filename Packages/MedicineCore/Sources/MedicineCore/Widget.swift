@@ -11,17 +11,23 @@ public struct WidgetContent: Equatable, Sendable {
         public var text: String
 
         /// "Sáng · 3 thuốc"
-        public var title: String { "\(slot.title) · \(count) thuốc" }
-        public var spoken: String { "Cữ \(slot.title), \(count) thuốc, \(text)" }
+        public var title: String { tr("\(slot.title) · \(count) thuốc") }
+        public var spoken: String { tr("Cữ \(slot.title), \(count) thuốc, \(text)") }
     }
 
     /// Câu thay cho cữ nêu bật khi không có cữ nào.
-    public enum Note: String, Sendable {
-        case openApp = "Mở app để xem"
-        case noMeds = "Chưa có thuốc"
-        case noDoses = "Hôm nay không có cữ"
-        case allTaken = "Hôm nay đã uống xong"
-        case dayOver = "Hôm nay đã hết cữ"
+    public enum Note: Sendable {
+        case openApp, noMeds, noDoses, allTaken, dayOver
+
+        public var text: String {
+            switch self {
+            case .openApp: tr("Mở app để xem")
+            case .noMeds: tr("Không có thuốc đang uống")
+            case .noDoses: tr("Hôm nay không có cữ")
+            case .allTaken: tr("Hôm nay đã uống xong")
+            case .dayOver: tr("Hôm nay đã hết cữ")
+            }
+        }
     }
 
     public enum Headline: Equatable, Sendable { case dose(Row), note(Note) }
@@ -31,7 +37,7 @@ public struct WidgetContent: Equatable, Sendable {
     /// Có cữ hôm nay bị ghi trùng (AC-36), kể cả khi đã bấm "Đã hiểu" trong app.
     public var duplicate = false
 
-    public static let duplicateText = "Có thể uống trùng, mở app"
+    public static let duplicateText = tr("Có thể uống trùng, mở app")
     /// Chạm widget. Không kèm cữ: widget có thể cũ, app tự tính cữ cần uống lúc mở. Không khai báo scheme trong Info.plist
     /// nên app khác không gọi được.
     public static let tapURL = URL(string: "medicine-widget://dose")!
@@ -40,7 +46,7 @@ public struct WidgetContent: Equatable, Sendable {
         if duplicate { return Self.duplicateText }
         return switch headline {
         case .dose(let row): "\(row.slot.title): \(row.text.prefix(1).lowercased())\(row.text.dropFirst())"
-        case .note(let note): note.rawValue
+        case .note(let note): note.text
         }
     }
     /// Không đọc được dữ liệu hoặc dữ liệu quá hạn.
@@ -120,12 +126,12 @@ public struct WidgetData: Codable, Sendable {
 
     private static func text(_ status: DoseStatus, start: Date, calendar: Calendar) -> String {
         switch status {
-        case .notYet: "Cữ tới \(clockHHmm(start, calendar: calendar))"
-        case .due, .missed: "Chưa uống"
-        case .snoozed(let until): "Hoãn đến \(clockHHmm(until, calendar: calendar))"
-        case .taken(let at): "Đã uống lúc \(clockHHmm(at, calendar: calendar))"
-        case .skipped: "Đã bỏ qua"
-        case .partial: "Mới uống một phần"
+        case .notYet: tr("Cữ tới \(clockHHmm(start, calendar: calendar))")
+        case .due, .missed: tr("Chưa uống")
+        case .snoozed(let until): tr("Hoãn đến \(clockHHmm(until, calendar: calendar))")
+        case .taken(let at): tr("Đã uống lúc \(clockHHmm(at, calendar: calendar))")
+        case .skipped: tr("Đã bỏ qua")
+        case .partial: tr("Mới uống một phần")
         }
     }
 

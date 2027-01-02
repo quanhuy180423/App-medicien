@@ -1,3 +1,4 @@
+import MedicineCore
 import SwiftData
 import SwiftUI
 
@@ -7,6 +8,7 @@ struct NewGroupView: View {
     @Environment(\.dismiss) private var dismiss
     let onCreated: (Prescription) -> Void
     @State private var name = ""
+    @State private var who: String? = ""
     @State private var start = Date.now
     @State private var created = false
 
@@ -22,14 +24,21 @@ struct NewGroupView: View {
                         .padding(16)
                         .frame(minHeight: 64)
                         .background(Color.field, in: RoundedRectangle(cornerRadius: 18))
+                    Text("Thuốc của ai?").font(.title2.weight(.semibold))
+                    PersonPicker(who: $who)
                     Text("Bắt đầu từ").font(.title2.weight(.semibold))
                     DatePicker("Bắt đầu từ", selection: $start, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                         .labelsHidden()
                         // Ô ngày của hệ thống không xuống dòng: lớn hơn nữa thì rộng quá màn và đẩy tràn cả trang.
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                    BigButton(title: "Tạo nhóm", action: create).disabled(trimmed.isEmpty || created)
                 }
                 .padding(16)
+            }
+            .safeAreaInset(edge: .bottom) {
+                BigButton(title: tr("Tạo nhóm"), action: create).disabled(trimmed.isEmpty || who == nil || created)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Color.bg)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             .background(Color.bg)
             .navigationTitle("Nhóm mới")
@@ -45,7 +54,7 @@ struct NewGroupView: View {
     private func create() {
         guard !created else { return }
         created = true
-        let group = DoseService(context: modelContext).createGroup(name: trimmed, start: start)
+        let group = DoseService(context: modelContext).createGroup(name: trimmed, person: who.flatMap { People.clean($0) }, start: start)
         dismiss()
         onCreated(group)
     }

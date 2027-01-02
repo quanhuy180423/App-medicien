@@ -447,7 +447,7 @@ Ký hiệu môi trường thêm: ENV-WIDGET: Simulator đã thêm widget vào m�
 | Mã | AC | Loại | Bước | Mong đợi | Chi tiết kỹ thuật (đợt 2) |
 |----|----|------|------|----------|---------------------------|
 | TC-377 | AC-93 [GĐ4] | Chính | 1. Đã đăng nhập, Cài đặt, "Xoá tài khoản". 2. Đọc hộp. 3. Bấm "Giữ lại". | Nội dung đúng chữ AC-93, nút "Xoá tài khoản" và "Giữ lại"; "Giữ lại": không request xoá, vẫn đăng nhập, không gì đổi. | ENV-FAKE, ENV-DB |
-| TC-378 | AC-93 [GĐ6] | Biên | 1. Bản GĐ6, mở hộp xoá tài khoản (cả khi có và không có Plus). | Có thêm câu "Gói Medicine Plus không tự huỷ, hãy huỷ ở Quản lý gói." | ENV-SK |
+| TC-378 | AC-93 [GĐ6] | Biên | 1. Bản GĐ6, mở hộp xoá tài khoản (cả khi có và không có Plus). | Có thêm câu "Gói Plus không tự huỷ, hãy huỷ ở Quản lý gói." | ENV-SK |
 | TC-379 | AC-94 [GĐ4] | Chính | 1. Tài khoản A có thuốc, ảnh, bia mộ, hai phiên, mã mời còn hạn, một người xem B, và A đang xem C. 2. A gọi DELETE /v1/me. 3. Kiểm DB; gọi bằng cả hai token cũ. | 200; không còn tài khoản, phiên, bản ghi, ảnh, bia mộ, mã mời, liên kết hai chiều; token cũ nhận 401; B đọc A thì 404; dữ liệu B, C không đổi; mã OTP còn hiệu lực của danh tính A không dùng được nữa. (Phần người thân kiểm lại sau GĐ5.) | ENV-DB |
 | TC-380 | AC-94 [GĐ4] | Lỗi | 1. Gọi DELETE /v1/me không token, token rác, token hết hạn. | 401 đúng dạng lỗi; không gì bị xoá. | ENV-DB |
 | TC-381 | AC-94 [GĐ4] | Biên | 1. Sau khi xoá A, đăng nhập lại cùng danh tính (lặp với Apple, Google, Email). 2. Kéo dữ liệu. 3. Dùng mã mời cũ của A. | Account id mới, kho trống; mã mời cũ bị từ chối; không liên kết cũ nào sống lại. | ENV-DB, ENV-TOKEN, ENV-MAIL |
@@ -516,12 +516,12 @@ Ký hiệu môi trường thêm: ENV-WIDGET: Simulator đã thêm widget vào m�
 | TC-429 | AC-119 [GĐ5] | Chính | 1. Ghi lại Hôm nay, Tủ thuốc, Lịch sử, báo thức, widget, PDF của B. 2. B xem dữ liệu A, đồng bộ. 3. Đối chiếu, kiểm server kho B. | Không đổi; không thuốc/liều/báo thức nào của A xuất hiện ở B hay trong kho B. | ENV-2SIM, ENV-DB |
 | TC-430 | AC-119 [GĐ5] | Lỗi | 1. B xem màn "Mẹ", bật máy bay, thoát hẳn app, mở lại, vào "Người thân". 2. B đăng xuất; lặp với phiên hết hạn và máy chưa đăng nhập. 3. B đăng nhập tài khoản khác. | Không còn dữ liệu của A ở đâu (kể cả ảnh chụp đa nhiệm sau khi mở lại, tệp/cache của app); chưa đăng nhập hoặc hết phiên: "Người thân" chỉ có lời mời đăng nhập; tài khoản khác không thấy người thân của B. | Đợt 2 soát container app. |
 
-### GĐ6: Medicine Plus
+### GĐ6: gói Plus
 
 | Mã | AC | Loại | Bước | Mong đợi | Chi tiết kỹ thuật (đợt 2) |
 |----|----|------|------|----------|---------------------------|
 | TC-431 | AC-120 [GĐ6] | Chính | 1. Đọc tệp .storekit và tìm giá trong mã Swift. | Hai sản phẩm đúng id, 49.000đ tháng, 399.000đ năm dùng thử 7 ngày, cùng nhóm; không giá ghi cứng. |  |
-| TC-432 | AC-121 [GĐ6] | Chính | 1. Mở màn Plus từ Cài đặt, "Medicine Plus". 2. Đọc, bấm từng link/nút. 3. Đóng. | Đủ lợi ích, giá và chu kỳ từ StoreKit, câu tự gia hạn, các nút chữ đúng AC-121, link mở URL cấu hình; không đồng hồ đếm ngược, không gói chọn sẵn mua một chạm, "Đóng" không có hộp giữ chân. | ENV-SK |
+| TC-432 | AC-121 [GĐ6] | Chính | 1. Mở màn Plus từ Cài đặt, "Gói Plus". 2. Đọc, bấm từng link/nút. 3. Đóng. | Đủ lợi ích, giá và chu kỳ từ StoreKit, câu tự gia hạn, các nút chữ đúng AC-121, link mở URL cấu hình; không đồng hồ đếm ngược, không gói chọn sẵn mua một chạm, "Đóng" không có hộp giữ chân. | ENV-SK |
 | TC-433 | AC-121 [GĐ6] | Biên | 1. Đổi giá trong .storekit, mở lại. 2. Apple ID đã dùng thử mở màn Plus. 3. Dynamic Type lớn nhất. | Giá đổi theo; không còn "Dùng thử 7 ngày"; gói tháng không bao giờ có dùng thử; mọi nút cuộn tới được. | ENV-SK, ENV-DT |
 | TC-434 | AC-122 [GĐ6] | Chính | 1. Mua gói tháng. 2. Mở lại app. 3. Lặp mua gói năm. | Plus mở ngay, còn sau mở lại. | ENV-SK |
 | TC-435 | AC-122 [GĐ6] | Lỗi | 1. Huỷ giữa chừng. 2. Bật Ask to Buy. 3. Ép lỗi mua và lỗi tải sản phẩm. 4. Phê duyệt giao dịch chờ. | Huỷ: ở lại, không lỗi đỏ; chờ: "Đang chờ phê duyệt", chưa mở; lỗi: "Chưa tải được gói. Hãy thử lại.", không giá, không văng; phê duyệt: Plus mở. | ENV-SK |
@@ -613,3 +613,92 @@ Dữ liệu chung cho AC-132: thuốc "Thuốc A" chỉ ở cữ Sáng, giờ c�
 4 câu đã trả lời (Q-40).
 
 Phủ: 37 ca (TC-458..TC-494), AC-132..AC-138.
+
+# GĐ8: Sổ sức khoẻ và lịch uống không phải mỗi ngày
+
+| Mã | AC | Loại | Bước | Kết quả mong đợi | Kết quả |
+|---|---|---|---|---|---|
+| TC-495 | AC-139 | Chính | Thuốc Thứ Sáu hằng tuần, mở Hôm nay vào Thứ Năm rồi Thứ Sáu. | Thứ Năm: "Hôm nay KHÔNG uống", không có cữ. Thứ Sáu: có cữ. | |
+| TC-496 | AC-139 | Lỗi | Uống thuốc hằng tuần sớm 3 ngày, tắt giãn cách. | Vẫn có cảnh báo, thuốc tự bỏ chọn. | |
+| TC-497 | AC-140 | Biên | Đổi thuốc mỗi ngày sang cách 2 ngày giữa đợt, xem Lịch sử và ngày hết thuốc. | Ngày đã qua không đổi; ngày hết thuốc tính theo lịch mới. | |
+| TC-498 | AC-141 | Biên | Thuốc 30 ngày một lần, cùng ba cữ mỗi ngày. | Đủ báo thức 3 ngày đầu, không quá 45, có thông báo mời mở app sau đó. | |
+| TC-499 | AC-142 | Chính | Ghi Hapacol, mở cữ có Panadol 2 giờ sau. | Panadol tự bỏ chọn, ghi "Mới uống lúc HH:mm". | |
+| TC-500 | AC-142 | Biên | Đủ mức tối đa trong 24 giờ, xem lại đúng lúc liều đầu tròn 24 giờ. | Trước đó "đợi tới", đúng lúc đó "uống được". | |
+| TC-501 | AC-143 | Lỗi | Lưu huyết áp thiếu số dưới; lưu 185/125. | Lần 1 báo xem lại, không lưu. Lần 2 lưu và hiện hướng dẫn kèm "Gọi 115". | |
+| TC-502 | AC-144 | Chính | Thêm lịch hẹn sau 2 ngày, sửa giờ, xoá. | Thông báo đặt, dời, huỷ theo. | |
+| TC-503 | AC-145 | Chính | Mở thẻ, quét mã bằng máy khác khi mất mạng. | Đọc ra đúng nội dung thẻ. | |
+| TC-504 | AC-146 | Chính | Dị ứng "Penicillin", thêm thuốc "Penicillin V", rồi "Metformin". | Lần 1 cảnh báo, lần 2 không hiện gì. | |
+| TC-505 | AC-147 | Chính | Bấm "Đọc to", đợi hết. | Đọc đúng thuốc còn lại; nút thành "Dừng đọc" rồi tự trở lại. | |
+| TC-506 | AC-148 | Lỗi | Đồng bộ số đo giữa hai máy; người thân tải dữ liệu. | Máy hai có đủ; người thân không nhận được gì về sức khoẻ. | |
+| TC-507 | AC-149 | Chính | iPhone thật: hỏi Siri cữ hôm nay. | Đọc đúng, không ghi liều. | |
+| TC-508 | AC-143 | Lỗi | Gõ đường huyết 25 rồi bấm "Lưu". | Hỏi đơn vị trên máy đo, chưa chọn thì không lưu. | |
+| TC-509 | AC-148 | Lỗi | Máy hai có thẻ khẩn cấp riêng, đăng nhập lần đầu. | Thẻ gộp đủ dị ứng, bệnh nền và người liên hệ của cả hai. | |
+| TC-510 | AC-150 | Chính | Đang dùng Panadol và Voltaren, thêm Alaxan. | Hai cảnh báo: trùng hoạt chất với Panadol, cùng kháng viêm với Voltaren. | |
+| TC-511 | AC-150 | Chính | Có sẵn Mobic (trưa) và Voltaren (sáng, tối), mở Hôm nay; bấm "Đã hiểu", mở lại app. | Hiện một cảnh báo nêu cả hai tên; sau đó không hiện lại. | |
+| TC-512 | AC-151 | Lỗi | Đang dùng Curam, sau đó mới ghi dị ứng Penicillin. | Hôm nay và Tủ thuốc hiện cảnh báo. | |
+| TC-513 | AC-151 | Biên | Mục dị ứng "hải sản, phấn hoa, vitamin B1"; thuốc Metformin, Vitamin C. | Không cảnh báo. | |
+| TC-514 | AC-152 | Chính | Một thuốc sắp hết, một thuốc đã hết sạch, mở danh sách mua. | Thuốc hết sạch ở mục "Đã uống hết", "Không mua"; bấm vào thì vào danh sách gửi. | |
+| TC-515 | AC-153 | Lỗi | Uống viên cuối của nhóm chỉ có một thuốc, hôm sau bấm "Đã mua thêm" và cộng 4 viên. | Thẻ mất, thuốc lại có cữ và báo thức. | |
+| TC-516 | AC-154 | Lỗi | Ghi hạn dùng cho thuốc khi cần, rồi bỏ hạn dùng. | Thuốc và các lần uống còn nguyên ở cả hai lần. | |
+| TC-517 | AC-154 | Biên | Hạn dùng là hôm nay; hôm qua. | Hôm nay còn dùng được; hôm qua báo hết hạn, thuốc khi cần không ghi "Uống được". | |
+| TC-518 | AC-155 | Chính | Ghi 12 viên, uống 1 lần, sửa thuốc mà không đổi số viên. | Còn 11 trước và sau khi sửa. | |
+| TC-519 | AC-156 | Lỗi | Đường huyết 60 cách đây 90 phút, 110 cách đây 10 phút, lấy từ Apple Health. | Không khuyên theo số cũ. | |
+| TC-520 | AC-157 | Chính | Bấm "Thử chuông", khoá màn hình. | Reo sau 10 giây; không có liều nào được ghi. | |
+| TC-521 | AC-158 | Chính | Có thuốc hằng ngày, thuốc Thứ Bảy hằng tuần, thuốc khi cần; bấm "In lịch uống thuốc". | PDF có đủ ba cữ, ghi "CHỈ Thứ Bảy hằng tuần", mục "Chỉ uống khi cần", ngày in. | |
+| TC-522 | AC-159 | Chính | Uống hết viên cuối, không mở app. | Hàng chờ thông báo có "Đã hết thuốc, app dừng nhắc", mua thêm thì gỡ. | |
+| TC-523 | AC-160 | Biên | Đợt tự đóng, số viên tăng từ máy khác; lặp lại khi chưa tăng và khi đã "Bỏ qua". | Chỉ trường hợp đầu mở lại. | |
+| TC-524 | AC-161 | Biên | Hết thuốc ngày 3, mua thêm ngày 20. | Tuân thủ 3/3, báo cáo ghi "Hết thuốc", cữ đang tới giờ vẫn uống được. | |
+| TC-525 | AC-162 | Chính | "Dùng lại" thuốc 1 viên mỗi sáng, 5 ngày. | Cần 5 viên, giữ "Sáng 1 viên". | |
+| TC-526 | AC-163 | Biên | Levothyroxin 50 và 75 xen kẽ ngày; methotrexat hai hàm lượng hằng tuần. | Cặp đầu không cảnh báo, cặp sau vẫn cảnh báo. | |
+| TC-527 | AC-164 | Chính | Tạm ngưng Canxi D3 3 ngày. | Hôm nay ghi "đang tạm ngưng, uống lại từ ...", không có cữ nào của thuốc này, đợt không tự đóng. | |
+| TC-528 | AC-164 | Biên | Bấm nhầm rồi "Uống lại từ bây giờ"; đổi liều lúc đang ngưng. | Cữ đang chờ vẫn được nhắc; vẫn ngưng tới đúng ngày. | |
+| TC-529 | AC-165 | Biên | Uống sáng, chuyển sang tối "Từ ngày mai", tạm ngưng, uống lại ngay. | Tối nay không được nhắc; màn thuốc ghi cữ tiếp theo là tối mai. | |
+| TC-530 | AC-165 | Biên | Máy A ngưng rồi huỷ trước cữ kế tiếp. | Bản đẩy lên có lịch sử rỗng, máy B nhắc lại. | |
+| TC-531 | AC-166 | Biên | In lịch khi: lịch đổi từ ngày mai; thuốc hằng tuần chưa bắt đầu; đợt "Dùng lại" gần hết, đã hết; thuốc 3 ngày một lần. | Ghi đúng ngày bắt đầu, ngày hết, bỏ thuốc đã xong, nhắc in tờ mới. | |
+| TC-532 | AC-167, AC-168 | Chính | Lưu ra file, khôi phục vào máy trống. | Đủ mọi bản ghi, đúng từng trường; hai câu nhắc nằm trên cùng. | |
+| TC-533 | AC-168 | Lỗi | Khôi phục khi máy có thuốc; file lạ, file bị cắt, file từ bản mới hơn. | Từ chối, nói lý do, dữ liệu máy không đổi. | |
+| TC-534 | AC-169 | Biên | Tài khoản đã giảm liều và hoàn tác một liều; khôi phục file cũ rồi đăng nhập. | Giữ liều mới, liều hoàn tác không sống lại, thuốc tài khoản thiếu được đẩy lên. | |
+| TC-535 | AC-169 | Biên | Khôi phục file cũ, sửa số viên và xoá một thuốc, rồi đăng nhập vào tài khoản có liều mới hơn. | Liều theo tài khoản, số viên theo máy, thuốc đã xoá không về lại. | |
+| TC-536 | AC-169 | Lỗi | Như TC-535 nhưng server tắt ở lần đồng bộ đầu, mở lại sau. | Lần sau gộp lại từ đầu, kết quả như TC-535. | |
+| TC-537 | AC-170 | Chính | Nhóm "Bổ sung", bấm "Đổi người", chọn người khác nhưng để trống tên; rồi nhập "Ba Lan". | Trống tên thì không lưu được; lưu xong mọi màn ghi "Ba Lan". | |
+| TC-538 | AC-171 | Chính | Cữ trưa có thuốc của tôi và Ba Lan, bấm "Uống ngay", chọn "Tôi", "Đã uống". | Chỉ thuốc của tôi được ghi; có nút "Tiếp: thuốc của Ba Lan". | |
+| TC-539 | AC-172 | Chính | Sau TC-538 bấm "Để sau", khoá máy, chờ. | Chuông reo lại cho Ba Lan. | |
+| TC-540 | AC-172 | Biên | Ghi cho tôi rồi "Bấm nhầm, chưa uống". | Liều bị xoá, giờ nhắc trở lại như trước khi ghi. | |
+| TC-541 | AC-173 | Chính | Chuông của cữ chung reo lúc khoá máy, bấm "Mở app". | App mở màn "Ai uống thuốc?", chuông dừng. | |
+| TC-542 | AC-173 | Lỗi | Chạy hành động "Đã uống" của chuông khi hai người chưa uống. | Không ghi liều nào, có giờ nhắc lại. | |
+| TC-543 | AC-174 | Chính | In lịch và tạo báo cáo cho Ba Lan. | Tiêu đề có tên, chỉ có thuốc của Ba Lan. | |
+| TC-544 | AC-175 | Lỗi | File có số viên cực lớn, ngày bắt đầu 1e18, giờ 40, số đo 1e300. | Báo file hỏng, không khôi phục gì. | |
+| TC-545 | AC-176 | Chính | Máy có thuốc của tôi và Ba Lan; mở Sức khoẻ, chọn "Ba Lan", ghi huyết áp. | Chỉ sổ Ba Lan có số đo; chọn "Tôi" thì sổ cũ còn nguyên. | |
+| TC-546 | AC-177 | Chính | Tôi vừa uống Hapacol; Ba Lan thêm Tylenol, ghi đã uống. | Trước khi ghi, Tylenol "Uống được"; sau đó mỗi người có giờ đợi riêng. | |
+| TC-547 | AC-177, AC-179 | Chính | Thẻ của Ba Lan ghi dị ứng "Pẩcetamol" (gõ bằng bàn phím tiếng Việt). | Tylenol của Ba Lan có cảnh báo ghi tên Ba Lan; Hapacol của tôi thì không. | |
+| TC-548 | AC-178 | Chính | Cữ trưa cả hai đã uống, chạm dòng Trưa, chọn "Bấm nhầm: Ba Lan chưa uống". | Chỉ liều của Ba Lan bị xoá. | |
+| TC-549 | AC-169 | Lỗi | Khôi phục, đăng nhập, mất mạng ngay sau khi gộp; xoá một thuốc lúc ngoại tuyến; có mạng lại. | Thuốc không sống lại, liều theo tài khoản, số viên đã sửa còn nguyên. | |
+| TC-550 | AC-169 | Biên | File cũ làm đợt tự đóng vì hết viên; tài khoản đã mua thêm rồi ngưng thuốc. | Đợt vẫn ngưng, không tự mở lại. | |
+| TC-551 | AC-180 | Chính | Cữ trưa có Metformin của mẹ (đã uống) và Canxi của Ba Lan (chưa); người thân mở màn xem. | Mẹ "Đã uống lúc ..."; Ba Lan "Chưa ghi uống", kèm câu nhắc hỏi trước. | |
+| TC-552 | AC-180 | Lỗi | Nhóm thuốc tên "ten-nhom-benh", người uống "Bà Lan"; gọi API xem. | Có "Bà Lan", không có tên nhóm. | |
+| TC-553 | AC-181 | Chính | Metformin ngày 3 cữ và Canxi ngày 1 cữ, mở cữ trưa sau 2 giờ 30. | Metformin khuyên bỏ liều, không chọn sẵn; Canxi chọn sẵn, không có lời khuyên. | |
+| TC-554 | AC-181 | Biên | Trễ đúng 2 giờ; thuốc sáng và tối khi còn 4 giờ, rồi còn 3 giờ 59 phút. | Hai trường hợp đầu không khuyên; trường hợp cuối khuyên bỏ. | |
+| TC-555 | AC-182 | Chính | Tegretol, Madopar, insulin trễ 3 giờ. | Nhắc gọi bác sĩ hoặc nhà thuốc. | |
+| TC-556 | AC-183 | Lỗi | Hoãn nhiều lần tới khi trễ hơn 2 giờ, bấm "Đã uống" trên màn hình khoá. | Chỉ ghi thuốc không có lời khuyên. | |
+| TC-557 | AC-184 | Biên | Gõ "bà lan", "BÀ LAN", "Cô Hoà", "Quý", "Ba". | Thành "Bà Lan", "Bà Lan", "Cô Hòa", "Quý", "Ba". | |
+| TC-558 | AC-185 | Chính | Nhóm "Bổ sung" của Ba Lan, có thẻ dị ứng và Tylenol khi cần; đổi sang "Bà Lan", chọn "Chuyển cả sổ sức khoẻ". | Mọi bản ghi mang tên Bà Lan, cảnh báo dị ứng ghi tên Bà Lan. | |
+| TC-559 | AC-178 | Lỗi | Cữ sáng của tôi và Bà, Bà uống viên cuối nên đợt tự đóng; bấm nhầm ở dòng Sáng. | Chỉ liều của tôi bị xoá, Bà vẫn là đã uống. | |
+| TC-560 | AC-178 | Lỗi | Tôi đã uống, Bà bỏ qua cữ; tôi bấm nhầm. | Cữ chờ uống trở lại, không thành "Đã bỏ qua". | |
+| TC-561 | AC-169 | Lỗi | File ghi Panadol cách 4 giờ, tài khoản đã đổi thành 8 giờ; khôi phục, chỉ sửa số viên, đăng nhập. | Giữ 8 giờ và số viên vừa sửa. Mục dị ứng mới trên tài khoản không mất. | |
+| TC-562 | AC-186 | Chính | Ghi Ibuprofen khi cần, mở thẻ Diclofenac khi cần sau 1 giờ. | Cảnh báo cùng là thuốc kháng viêm, không có "Uống được". | |
+| TC-563 | AC-187 | Lỗi | Mở màn uống lúc trễ 1 giờ 58, để yên qua mốc 2 giờ. | Metformin ngày 3 cữ tự bỏ chọn và hiện lời khuyên. | |
+| TC-564 | AC-188 | Lỗi | Chuông để quá 2 giờ, thuốc còn lại đều có lời khuyên; bấm "Đã uống" trên màn hình khoá. | Không ghi, có thông báo kể tên thuốc, chuông reo lại. | |
+| TC-565 | AC-189 | Lỗi | Cữ sáng uống thiếu, tới giờ cữ trưa. | Hôm nay mời uống cữ trưa. Người kia đã bỏ qua phần của mình thì cữ sáng coi như xong. | |
+| TC-566 | AC-190 | Lỗi | Bỏ sáng, trưa đã uống, mở lại cữ sáng lúc 15:30. | Khuyên đợi cữ tối, không phải cữ trưa. | |
+| TC-567 | AC-186 | Lỗi | Uống viên Diclofenac cuối, đợt tự đóng; mở Ibuprofen khi cần. | Thẻ đỏ, không có "Uống được". | |
+| TC-568 | AC-191 | Lỗi | Thay kho dữ liệu dưới một máy đã đồng bộ, mở app. | Đồng bộ lại được, không lỗi mãi. | |
+| TC-569 | AC-192 | Chính | Máy tiếng Việt: Cài đặt → Ngôn ngữ · Language → English, đóng rồi mở lại app. | Mọi màn và widget là tiếng Anh, tên thuốc giữ nguyên. Chọn lại Tiếng Việt thì về như cũ. | |
+| TC-570 | AC-192 | Chính | App tiếng Anh, tạo báo cáo 7 ngày. | PDF tiếng Anh, file tên medicine-report.pdf. | |
+| TC-571 | AC-193 | Chính | Chạy test lõi về bản dịch. | Không câu nào thiếu tiếng Anh hoặc lệch chỗ điền. | |
+| TC-572 | AC-194 | Lỗi | Có 39 chuông tiếng Việt, đổi sang English, mở lại app. | Vẫn 39 chuông, cùng giờ kế tiếp, chữ tiếng Anh. | |
+| TC-573 | AC-195 | Biên | App tiếng Anh, vùng Mỹ rồi vùng Việt Nam; app tiếng Việt, vùng Mỹ. | 911, 8:00 AM; 115, 8:00; 115. | |
+| TC-574 | AC-196 | Chính | Xin mã đăng nhập khi app là tiếng Anh, rồi tiếng Việt. | Email tiếng Anh, rồi tiếng Việt. | |
+| TC-575 | AC-192 | Biên | App tiếng Anh, cỡ chữ lớn nhất, mở Hôm nay. | Không bị cắt chữ. | |
+| TC-576 | AC-197 | Chính | Nhập tay, giữ nút cộng 3 giây. | Số viên chạy liên tục, thả ra thì dừng. | |
+
+Phủ: 82 ca (TC-495..TC-576), AC-139..AC-197.

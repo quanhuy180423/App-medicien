@@ -18,6 +18,10 @@ pub struct Config {
     pub otp_max_attempts: u32,
     pub otp_resend: Duration,
     pub otp_max_per_hour: u32,
+    /// Giới hạn theo IP: chặn một nguồn bắt máy chủ gửi thư tới hàng loạt email. Chỉ bật khi có `client_ip_header`.
+    pub otp_max_per_ip_hour: u32,
+    /// Header do proxy của mình đặt (vd. `X-Forwarded-For`). Chỉ đặt khi backend không mở thẳng ra Internet, nếu không ai cũng giả được IP.
+    pub client_ip_header: Option<String>,
     /// Khoá trộn vào băm email và OTP (Q-24); đổi giá trị thì mọi tài khoản Email cũ không đăng nhập được nữa.
     pub email_pepper: String,
     /// Không đặt `SMTP_HOST` thì gửi mã trả 503 `email_unavailable`.
@@ -71,7 +75,7 @@ fn smtp_from_env(get: &dyn Fn(&str) -> Option<String>, dev: bool) -> Result<Opti
         username: get("SMTP_USERNAME"),
         password: get("SMTP_PASSWORD"),
         tls,
-        from: get("SMTP_FROM").unwrap_or_else(|| "Medicine <no-reply@medicine.local>".into()),
+        from: get("SMTP_FROM").unwrap_or_else(|| "DoseOnce <no-reply@medicine.local>".into()),
     }))
 }
 
@@ -124,6 +128,8 @@ impl Config {
             otp_max_attempts: u32_of("OTP_MAX_ATTEMPTS", 5, 1)?,
             otp_resend: Duration::from_secs(num(&get, "OTP_RESEND_SECONDS", 60, 0)?),
             otp_max_per_hour: u32_of("OTP_MAX_PER_HOUR", 5, 1)?,
+            otp_max_per_ip_hour: u32_of("OTP_MAX_PER_IP_HOUR", 30, 1)?,
+            client_ip_header: get("CLIENT_IP_HEADER"),
             email_pepper,
             smtp,
             google_client_id: get("GOOGLE_CLIENT_ID"),

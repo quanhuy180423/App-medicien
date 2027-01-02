@@ -15,7 +15,7 @@ struct OverlapWarning: View {
                 Label("Nhóm có 2 đợt đang dùng cùng lúc", systemImage: "exclamationmark.triangle.fill").font(.title3.weight(.bold))
                 Text("Hãy kết thúc một đợt để khỏi uống trùng.").font(.title3)
                 if detailed {
-                    Text("Đợt bắt đầu " + joinVi(starts.map { "ngày " + dayText(DayStamp($0, calendar: calendar)) }) + ".").font(.title3)
+                    Text(tr("Đợt bắt đầu ") + joinVi(starts.map { tr("ngày ") + dayText(DayStamp($0, calendar: calendar)) }) + ".").font(.title3)
                 }
             }
             .foregroundStyle(Color.lowInk)

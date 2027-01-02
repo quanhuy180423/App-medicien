@@ -7,6 +7,8 @@ final class Prescription {
     /// Id đồng bộ; nil chỉ ở bản ghi từ bản cũ, được cấp một lần bởi `SyncStore.assignMissingIDs`.
     @Attribute(.preserveValueOnDeletion) var syncID: UUID?
     var name: String
+    /// Người uống (`People`); nil = chủ máy.
+    var person: String?
     var startDate: Date
     var createdAt: Date
     @Relationship(deleteRule: .cascade, inverse: \Medication.prescription) var meds: [Medication] = []
@@ -39,8 +41,8 @@ enum CourseEnd: String {
 
     var title: String {
         switch self {
-        case .cured: "Hết bệnh"
-        case .stopped: "Ngưng thuốc"
+        case .cured: tr("Hết bệnh")
+        case .stopped: tr("Ngưng thuốc")
         }
     }
 }
@@ -76,7 +78,8 @@ final class Medication {
     @Attribute(.unique, .preserveValueOnDeletion) var id: UUID = UUID()
     var name: String?
     @Attribute(.externalStorage) var photo: Data?
-    /// Số viên mỗi cữ, khoá là `Slot.rawValue`; cữ vắng mặt hoặc 0 là không uống.
+    /// Số viên mỗi cữ, khoá là `Slot.rawValue`; cữ vắng mặt hoặc 0 là không uống. Có thể kèm khoá phụ của `DayRule`,
+    /// nên đọc theo `Slot`, không cộng hay lấy lớn nhất trên `values`.
     var slotDoses: [String: Int]
     /// JSON `[PastDoses]` (lịch trước các lần sửa); Data để SwiftData tự nâng cấp kho cũ. nil = chưa sửa lần nào.
     var pastDosesData: Data?
@@ -88,10 +91,10 @@ final class Medication {
     var course: Course?
 
     init(name: String? = nil, photo: Data? = nil, slotDoses: [Slot: Int], totalPills: Int,
-         startDate: Date, spacingMinHours: Double? = 4) {
+         startDate: Date, spacingMinHours: Double? = 4, rule: DayRule? = nil) {
         self.name = name
         self.photo = photo
-        self.slotDoses = Dictionary(uniqueKeysWithValues: slotDoses.map { ($0.key.rawValue, $0.value) })
+        self.slotDoses = DayRule.schedule(slotDoses, rule)
         self.totalPills = totalPills
         self.startDate = startDate
         self.spacingMinHours = spacingMinHours
@@ -109,24 +112,41 @@ final class Medication {
         slotDoses = doses
     }
 
+    /// Đang tạm ngưng (đợt còn mở): ngày uống lại.
+    var pausedUntil: DayStamp? {
+        guard course?.isOpen == true else { return nil }
+        return plan(calendar: .current, times: AppSettings.load().times).pausedUntil(DayStamp(.now, calendar: .current))
+    }
+
     /// Lịch bắt đầu từ cữ chưa tới giờ đầu tiên; đợt đã kết thúc thì dừng ở cữ cuối cùng đã tới giờ lúc kết thúc.
     func plan(calendar: Calendar, times: SlotTimes) -> MedPlan {
         MedPlan(id: id, slotDoses: slotDoses, past: pastDoses, totalPills: max(totalPills, 0), startDate: startDate,
                 endDate: course?.endDate, spacing: spacingMinHours.map { .warn(minHours: $0) } ?? .off,
-                calendar: calendar, times: times)
+                person: person, calendar: calendar, times: times)
     }
 
-    /// "Trưa 1 viên, tối 1 viên"
+    /// Người uống, theo nhóm; nil = chủ máy.
+    var person: String? { (prescription ?? course?.group)?.person }
+
+    /// Tên kèm người uống, cho chỗ liệt kê thuốc của nhiều người: "Metformin (Bà)".
+    var taggedName: String { People.tag(shownName, person) }
+
+    /// Ngày nào uống; nil = mỗi ngày.
+    var rule: DayRule? { DayRule(raw: slotDoses) }
+
+    /// "Trưa 1 viên, tối 1 viên"; "Thứ Hai hằng tuần: sáng 1 viên".
     var scheduleText: String {
         let p = plan(calendar: .current, times: AppSettings.load().times)
         let text = Slot.allCases.filter { p.pills(at: $0) >= 1 }
-            .map { "\($0.title.lowercased()) \(p.pills(at: $0)) viên" }.joined(separator: ", ")
-        return text.prefix(1).uppercased() + text.dropFirst()
+            .map { tr("\($0.title.lowercased()) \(p.pills(at: $0)) viên") }.joined(separator: ", ")
+        let rest = pausedUntil.map { tr(". Đang tạm ngưng, uống lại từ \($0.dmy)") } ?? ""
+        if let rule { return "\(rule.text): \(text)\(rest)" }
+        return text.prefix(1).uppercased() + text.dropFirst() + rest
     }
 
     func displayName(index: Int) -> String {
         let trimmed = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "Thuốc \(index + 1)" : trimmed
+        return trimmed.isEmpty ? tr("Thuốc \(index + 1)") : trimmed
     }
 
     /// Tên hiển thị; thuốc không tên được đánh số theo vị trí trong đợt (bản sao "Dùng lại" không đếm thuốc đợt cũ).
@@ -143,8 +163,11 @@ final class IntakeRecord {
     var pills: Int
     /// true: bản ghi đến từ máy khác qua đồng bộ. nil/false (cả dữ liệu cũ): do máy này tạo. "Hoàn tác" ưu tiên xoá bản của máy này.
     var fromSync: Bool?
+    /// Tên thuốc lúc uống: thuốc đã xoá rồi thêm lại vẫn nhận ra lần vừa uống. nil ở bản ghi cũ.
+    var medName: String?
 
-    init(medID: UUID, key: DoseKey, takenAt: Date, pills: Int) {
+    init(medID: UUID, key: DoseKey, takenAt: Date, pills: Int, medName: String? = nil) {
+        self.medName = medName
         self.medID = medID
         self.dayID = key.day.id
         self.slotRaw = key.slot.rawValue
@@ -184,6 +207,23 @@ final class SkipRecord {
     }
 }
 
+/// Mọi bản ghi của tab Sức khoẻ: một loại model, nội dung là JSON của một `CarePayload` theo `typeRaw`.
+@Model
+final class CareRecord {
+    @Attribute(.preserveValueOnDeletion) var syncID: UUID?
+    var typeRaw: String
+    /// Giờ uống, giờ đo hoặc giờ hẹn tuỳ loại.
+    var at: Date
+    var payload: Data
+
+    init(id: UUID = UUID(), typeRaw: String, at: Date, payload: Data) {
+        syncID = id
+        self.typeRaw = typeRaw
+        self.at = at
+        self.payload = payload
+    }
+}
+
 extension Course {
     /// `meds` còn giữ thuốc vừa xoá cho tới khi SwiftData làm mới quan hệ: đọc thuộc tính của nó sẽ văng app. Giao diện luôn dùng cái này.
     var liveMeds: [Medication] { meds.live }
@@ -212,7 +252,7 @@ enum AppModel {
     static let container: ModelContainer = {
         do {
             let container = try ModelContainer(for: Prescription.self, Course.self, Medication.self, IntakeRecord.self,
-                                               DoseSnooze.self, SkipRecord.self,
+                                               DoseSnooze.self, SkipRecord.self, CareRecord.self,
                                                configurations: ModelConfiguration(groupContainer: storeLocation))
             // Trước mọi lần đọc (kể cả intent chạy khi chưa mở giao diện): thuốc chưa có đợt bị coi là ngưng, sẽ tắt nhầm báo thức.
             DoseService(context: container.mainContext).ensureCourses()

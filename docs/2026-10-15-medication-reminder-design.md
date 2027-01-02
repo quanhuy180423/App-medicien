@@ -163,4 +163,6 @@ Người làm tự quyết các chi tiết kỹ thuật sau, miễn giữ đúng
 - Cách đếm viên từ ảnh (Vision hoặc Core ML), miễn chạy hoàn toàn trên máy và cho mẹ sửa kết quả.
 - Cách lên lịch AlarmKit cho nhiều ngày và làm mới lịch khi đơn thay đổi.
 - Câu chữ cụ thể trên từng màn hình, miễn ngắn, rõ và bằng tiếng Việt.
-- Xuất file sao lưu offline là việc có thể làm sau, không thuộc bản đầu.
+- Xuất file sao lưu offline không thuộc bản đầu; đã làm ở GĐ8 (AC-167..169); khôi phục rồi đăng nhập thì gộp theo từng trường.
+- Nhiều người dùng chung một máy: mỗi nhóm thuốc ghi là của ai, mỗi lần chỉ ghi liều cho một người; sổ sức khoẻ, thuốc khi cần, tái khám và thẻ khẩn cấp cũng riêng từng người, màn người thân ghi rõ ai uống (GĐ8, AC-170..180, 184..186).
+- Cữ trễ hơn 2 giờ: khuyên bỏ liều hoặc gọi hỏi theo hướng dẫn của NHS, không bao giờ nói "vẫn uống được" (GĐ8, AC-181..183).

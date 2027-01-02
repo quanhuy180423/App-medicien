@@ -1,3 +1,4 @@
+import MedicineCore
 import SwiftData
 import SwiftUI
 
@@ -38,13 +39,13 @@ struct RatingSheet: View {
                         .font(.title3)
                         .padding(14)
                         .background(Color.field, in: RoundedRectangle(cornerRadius: 16))
-                    BigButton(title: "Lưu") {
+                    BigButton(title: tr("Lưu")) {
                         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
                         DoseService(context: modelContext).rate(course, rating: score, note: trimmed.isEmpty ? nil : trimmed)
                         dismiss()
                     }
                     .disabled(score == nil)
-                    LinkButton(title: "Để sau") { dismiss() }
+                    LinkButton(title: tr("Để sau")) { dismiss() }
                 }
                 .padding(16)
             }

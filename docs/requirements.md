@@ -1,5 +1,7 @@
 # Yêu cầu: Tài khoản và đồng bộ dữ liệu (Sign in with Apple + backend Rust/MongoDB)
 
+> Tên app (02/01/2027): "DoseOnce", dùng chung cho tiếng Việt và tiếng Anh. Gói trả tiền gọi là "DoseOnce Plus" ("gói Plus"). Tên dự án, mã app và mã sản phẩm vẫn là `Medicine`. Chưa tra nhãn hiệu.
+
 ## Mục tiêu
 Người dùng (người cao tuổi hoặc người thân cài hộ) đăng nhập bằng Apple (GĐ3: hoặc Google, hoặc email nhận mã OTP) để dữ liệu thuốc được lưu trên server của ta và đồng bộ giữa nhiều thiết bị. App vẫn là offline-first: báo thức, nút "Đã uống"/"Hoãn" và mọi thao tác ghi liều chạy bình thường khi không có mạng, chưa đăng nhập hoặc server hỏng. Hai thiết bị cùng ghi một cữ thì không bao giờ âm thầm mất bản ghi nào; người dùng được cảnh báo để khỏi uống trùng.
 
@@ -182,7 +184,7 @@ Chữ tiếng Việt dưới đây là chữ chốt cho kiểm thử (UI/UX có 
 # Yêu cầu: GĐ4, GĐ5, GĐ6
 
 ## Mục tiêu
-Người uống thuốc (mẹ) dùng app được ngay không cần tài khoản, xem nhanh cữ thuốc trên widget và đưa báo cáo cho bác sĩ (GĐ4); người thân theo dõi từ xa, chỉ xem (GĐ5); người thân trả phí Medicine Plus để duy trì app (GĐ6).
+Người uống thuốc (mẹ) dùng app được ngay không cần tài khoản, xem nhanh cữ thuốc trên widget và đưa báo cáo cho bác sĩ (GĐ4); người thân theo dõi từ xa, chỉ xem (GĐ5); người thân trả phí gói Plus để duy trì app (GĐ6).
 
 ## Nguyên tắc chung
 - Báo thức, ghi liều, chống uống trùng, đồng bộ dữ liệu của chính mình và widget không bao giờ nằm sau trả phí; báo thức, ghi liều, chống uống trùng và widget không cần đăng nhập hay mạng. Mẹ không bao giờ phải trả tiền.
@@ -190,7 +192,7 @@ Người uống thuốc (mẹ) dùng app được ngay không cần tài khoản
 - Chữ tiếng Việt, to, không có nút chỉ có biểu tượng. Chữ trong ngoặc kép là chữ chốt cho kiểm thử.
 
 ## Phạm vi
-- Trong phạm vi: GĐ4 dùng không tài khoản, xoá tài khoản, widget, báo cáo PDF 7/30 ngày; GĐ5 người thân chỉ xem; GĐ6 Medicine Plus (StoreKit 2), báo cáo 90 ngày. Phần này thay các dòng "Ngoài phạm vi" cũ về xoá tài khoản, "gỡ gắn" (chỉ qua xoá tài khoản) và chia sẻ cho người thân, và thay ý "màn đăng nhập chặn app".
+- Trong phạm vi: GĐ4 dùng không tài khoản, xoá tài khoản, widget, báo cáo PDF 7/30 ngày; GĐ5 người thân chỉ xem; GĐ6 gói Plus (StoreKit 2), báo cáo 90 ngày. Phần này thay các dòng "Ngoài phạm vi" cũ về xoá tài khoản, "gỡ gắn" (chỉ qua xoá tài khoản) và chia sẻ cho người thân, và thay ý "màn đăng nhập chặn app".
 - Ngoài phạm vi: tiếng Anh, Android, thông báo đẩy (kể cả báo cho người thân khi mẹ quên; cần khoá APNs của người dùng), nhận diện tên thuốc, cảnh báo tương tác thuốc, quảng cáo, kiểm hoá đơn/quyền Plus phía server, nút ghi liều trên widget, người thân sửa hoặc ghi hộ.
 
 ## Tiêu chí nghiệm thu
@@ -202,7 +204,7 @@ Người uống thuốc (mẹ) dùng app được ngay không cần tài khoản
 - [ ] AC-92 [SIM][GĐ4]: Khi dùng không tài khoản một thời gian rồi đăng nhập từ Cài đặt, thì sheet đóng, máy gắn với tài khoản đó, dữ liệu máy không đổi và được đẩy lên đủ, không nhân đôi (như AC-33).
 
 ### GĐ4: Xoá tài khoản
-- [ ] AC-93 [SIM][GĐ4]: Khi đã đăng nhập bấm "Xoá tài khoản" trong Cài đặt, thì hộp xác nhận ghi "Tài khoản, dữ liệu đã đồng bộ trên máy chủ và mọi liên kết người thân sẽ bị xoá vĩnh viễn. Thuốc, lịch sử và báo thức trên máy này vẫn còn." kèm nút "Xoá tài khoản" và "Giữ lại" (từ GĐ6 thêm câu "Gói Medicine Plus không tự huỷ, hãy huỷ ở Quản lý gói."), và chọn "Giữ lại" thì không gì thay đổi.
+- [ ] AC-93 [SIM][GĐ4]: Khi đã đăng nhập bấm "Xoá tài khoản" trong Cài đặt, thì hộp xác nhận ghi "Tài khoản, dữ liệu đã đồng bộ trên máy chủ và mọi liên kết người thân sẽ bị xoá vĩnh viễn. Thuốc, lịch sử và báo thức trên máy này vẫn còn." kèm nút "Xoá tài khoản" và "Giữ lại" (từ GĐ6 thêm câu "Gói Plus không tự huỷ, hãy huỷ ở Quản lý gói."), và chọn "Giữ lại" thì không gì thay đổi.
 - [ ] AC-94 [API][GĐ4]: Khi gọi `DELETE /v1/me` với token hợp lệ, thì 200, tài khoản, mọi phiên, mọi bản ghi đồng bộ (kể cả ảnh và bia mộ), mã mời và liên kết người thân ở cả hai chiều bị xoá, mọi token cũ nhận 401, dữ liệu tài khoản khác không đổi, và đăng nhập lại cùng danh tính cho account id mới với kho trống; không token thì 401. Mã OTP còn hiệu lực bị làm mất hiệu lực, nhưng bộ đếm giới hạn (số lần thử mã mời, giãn cách và số lần gửi OTP) KHÔNG bị xoá: chúng tự hết hạn và tính theo danh tính đăng nhập (dạng băm), nên xoá tài khoản rồi đăng nhập lại không lách được AC-62, AC-63, AC-110.
 - [ ] AC-95 [API][GĐ4]: Khi việc xoá lỗi giữa chừng (ví dụ MongoDB dừng) rồi gọi lại `DELETE /v1/me` với cùng token sau khi DB chạy lại, thì lần gọi lại trả 200 và không còn sót dữ liệu nào ở AC-94 (phiên đang dùng để xoá chỉ bị xoá cuối cùng).
 - [ ] AC-96 [SIM][GĐ4]: Khi xác nhận xoá và server trả thành công, thì app vẫn ở RootView, dữ liệu trên máy y nguyên, báo thức vẫn đặt, token bị xoá, máy hết gắn (khối tài khoản như AC-91), và đăng nhập bằng tài khoản khác được mà không hiện hộp AC-40/AC-80, toàn bộ dữ liệu máy được đẩy lên tài khoản đó.
@@ -240,7 +242,7 @@ Người uống thuốc (mẹ) dùng app được ngay không cần tài khoản
 - [ ] AC-118 [SIM][GĐ5]: Khi chủ hoặc người xem bấm "Gỡ liên kết" và xác nhận (có nút "Giữ lại"), thì lần tải kế tiếp của người xem (mở màn, trở lại foreground hoặc "Tải lại", AC-117) nhận 404, dữ liệu người đó bị xoá ngay khỏi màn kèm dòng "Liên kết đã được gỡ.", và cả hai danh sách không còn liên kết; nếu mất mạng thì báo chưa gỡ được và giữ nguyên.
 - [ ] AC-119 [SIM][GĐ5]: Khi người xem đã xem dữ liệu người thân, thì tab Hôm nay, Tủ thuốc, Lịch sử, báo thức, widget, báo cáo và dữ liệu đồng bộ của máy người xem không đổi, và thoát app lúc mất mạng rồi mở lại không còn hiện dữ liệu người thân; khi chưa đăng nhập hoặc hết phiên, thì mục "Người thân" chỉ hiện lời mời đăng nhập, không có dữ liệu.
 
-### GĐ6: Medicine Plus
+### GĐ6: gói Plus
 - [ ] AC-120 [CFG][GĐ6]: Khi đọc cấu hình, thì có tệp `.storekit` với `huytrinh.Medicine.plus.monthly` (49.000đ) và `huytrinh.Medicine.plus.yearly` (399.000đ, dùng thử 7 ngày) trong cùng một nhóm tự gia hạn, và mã Swift không ghi cứng giá nào.
 - [ ] AC-121 [SIM][GĐ6]: Khi mở màn Plus, thì thấy lợi ích (theo dõi người thân, báo cáo 90 ngày), giá và chu kỳ lấy từ StoreKit, câu tự gia hạn đến khi huỷ, "Dùng thử 7 ngày" chỉ ở gói năm khi còn đủ điều kiện, "Khôi phục giao dịch mua", "Quản lý gói", "Điều khoản", "Quyền riêng tư" (mở URL lấy từ cấu hình) và nút "Đóng"; không có đồng hồ đếm ngược, gói chọn sẵn để mua ngay bằng một chạm ngoài ý muốn hay hộp giữ chân khi đóng.
 - [ ] AC-122 [SIM][GĐ6]: Khi mua thành công, thì Plus mở ngay và còn sau khi mở lại app; khi huỷ thì ở lại màn Plus không lỗi đỏ; khi chờ duyệt thì ghi "Đang chờ phê duyệt" và chưa mở; khi lỗi hoặc không tải được sản phẩm thì ghi "Chưa tải được gói. Hãy thử lại." mà không hiện giá và không văng.
@@ -248,7 +250,7 @@ Người uống thuốc (mẹ) dùng app được ngay không cần tài khoản
 - [ ] AC-124 [SIM][GĐ6]: Khi người xem chưa có Plus (kể cả sau khi Plus hết hạn) mở danh sách "Người thân", thì danh sách vẫn mở được và mỗi dòng có nút chữ "Gỡ liên kết"; chỉ khi bấm "Xem" hoặc "Nhập mã mời" mới hiện màn Plus và không tải dữ liệu người thân; liên kết vẫn còn, và mua lại là xem được ngay không cần mã mới.
 - [ ] AC-125 [SIM][GĐ6]: Khi chủ dữ liệu không có Plus mời, xem "Ai đang xem" hoặc gỡ người xem, thì làm được hết và không thấy màn Plus.
 - [ ] AC-126 [SIM][GĐ6]: Khi chọn báo cáo "90 ngày" mà chưa có Plus thì hiện màn Plus, có Plus thì tạo PDF như AC-105..107; "7 ngày" và "30 ngày" luôn miễn phí.
-- [ ] AC-127 [SIM][GĐ6]: Khi mở app, báo thức reo, đang ghi liều, chạm widget hoặc Plus hết hạn, thì màn Plus không tự bật (chỉ hiện sau khi người dùng bấm tính năng Plus hoặc mục "Medicine Plus" trong Cài đặt).
+- [ ] AC-127 [SIM][GĐ6]: Khi mở app, báo thức reo, đang ghi liều, chạm widget hoặc Plus hết hạn, thì màn Plus không tự bật (chỉ hiện sau khi người dùng bấm tính năng Plus hoặc mục "Gói Plus" trong Cài đặt).
 - [ ] AC-128 [SIM][GĐ6]: Khi đã mua rồi mất mạng, thì quyền Plus theo StoreKit `currentEntitlements`: tới ngày hết hạn vẫn được nhận (báo cáo 90 ngày tạo được); hết hạn mà máy chưa biết giao dịch gia hạn thì khoá lại, có mạng lại thì tự mở, không cần bấm "Khôi phục giao dịch mua".
 - [ ] AC-129 [SIM][GĐ6]: Khi chưa đăng nhập, không có Plus và máy bay, thì báo thức, ghi liều, cảnh báo trùng liều, widget và báo cáo 7/30 ngày chạy đầy đủ.
 - [ ] AC-130 [CFG][GĐ6]: Khi đọc dependency và mã nguồn, thì không có SDK quảng cáo/phân tích và dữ liệu sức khoẻ chỉ được gửi tới backend của app (chia sẻ PDF do người dùng tự bấm là ngoại lệ).
@@ -260,6 +262,68 @@ Người uống thuốc (mẹ) dùng app được ngay không cần tài khoản
 - [ ] AC-136 [SIM][GĐ7] (chống uống trùng): Khi thuốc có cảnh báo "Mới uống lúc HH:mm" (đang tự bỏ chọn), thì tên, số viên và cảnh báo vẫn hiện rõ không bị mờ, trạng thái chọn đọc được bằng chữ và VoiceOver; quy tắc tự bỏ chọn không đổi.
 - [ ] AC-137 [SIM][GĐ7]: Khi cài app, thì màn hình chính hiện biểu tượng riêng của app, không phải ô trắng mặc định.
 - [ ] AC-138 [SIM][GĐ7]: Khi đặt cỡ chữ lớn nhất, thì tab Hôm nay và màn uống thuốc không cắt chữ, không chồng nhau, nút chính vẫn bấm được.
+
+### GĐ8: Sổ sức khoẻ và lịch uống không phải mỗi ngày
+- [ ] AC-139 [UNIT][SIM][GĐ8] (chống uống trùng): Khi thuốc uống theo thứ trong tuần hoặc cách 2 đến 30 ngày một lần, thì chỉ những ngày đó có cữ và báo thức; ngày khác ghi "Hôm nay KHÔNG uống" kèm lần uống tới. Uống sớm hơn khoảng cách của lịch thì có cảnh báo và thuốc tự bỏ chọn, kể cả khi đã tắt giãn cách.
+- [ ] AC-140 [UNIT][GĐ8]: Khi thuốc không uống mỗi ngày, thì số viên cần, ngày hết thuốc, lịch sử, báo cáo và đồng bộ đều tính đúng theo ngày uống; sửa lịch không làm đổi các ngày đã qua.
+- [ ] AC-141 [UNIT][GĐ8]: Khi lần uống tới còn xa, thì app đặt báo thức trước tối đa 31 ngày, luôn đủ 3 ngày đầu, tổng không quá 45 báo thức; phần không đặt được có thông báo mời mở app.
+- [ ] AC-142 [UNIT][SIM][GĐ8] (chống uống trùng): Khi có thuốc uống khi cần, thì app cho biết "uống được" hoặc "đợi tới HH:mm" theo khoảng cách tối thiểu và mức tối đa trong 24 giờ trượt. Thuốc cùng hoạt chất paracetamol (Panadol, Hapacol, Efferalgan... kể cả tên bị bàn phím Telex đổi dấu) tính chung, ở cả màn này lẫn cữ uống hằng ngày.
+- [ ] AC-143 [UNIT][SIM][GĐ8]: Khi ghi huyết áp, đường huyết, cân nặng hoặc triệu chứng, thì số vô lý không lưu được và nói rõ lý do; huyết áp trên 180 hoặc trên 120 và đường huyết dưới 70 hoặc từ 300 mg/dL hiện hướng dẫn kèm nút "Gọi 115". Số đường huyết có thể là cả hai đơn vị (20 đến dưới 36) thì phải chọn đơn vị trên máy đo mới lưu được. App không chẩn đoán.
+- [ ] AC-144 [SIM][GĐ8]: Khi có lịch tái khám, thì app nhắc lúc 19:00 tối hôm trước và 2 giờ trước giờ hẹn, và hiện ở Hôm nay khi còn trong 3 ngày.
+- [ ] AC-145 [SIM][GĐ8]: Khi mở thẻ khẩn cấp, thì thấy nút gọi người thân, nút gọi 115, thông tin y tế, thuốc đang dùng và mã QR quét ra đúng nội dung đó mà không cần mạng.
+- [ ] AC-146 [UNIT][SIM][GĐ8]: Khi tên thuốc chứa một mục dị ứng trong thẻ khẩn cấp, thì màn thêm, sửa thuốc và thuốc khi cần hiện cảnh báo; không khớp thì không hiện gì, không ghi là an toàn.
+- [ ] AC-147 [SIM][GĐ8]: Khi bấm "Đọc to" ở màn uống thuốc, thì app đọc tên thuốc và số viên bằng giọng tiếng Việt; máy không có giọng tiếng Việt thì không có nút.
+- [ ] AC-148 [API][SIM][GĐ8]: Khi đã đăng nhập, thì bản ghi sức khoẻ đồng bộ giữa các máy của cùng người và KHÔNG xuất hiện ở màn người thân. Lần đồng bộ đầu của một máy gộp hai thẻ khẩn cấp, không làm mất mục dị ứng nào.
+- [ ] AC-149 [IPHONE][GĐ8]: Khi hỏi Siri "Hôm nay uống thuốc gì", thì Siri đọc các cữ hôm nay và không ghi liều nào.
+- [ ] AC-150 [UNIT][SIM][GĐ8] (chống uống trùng): Khi thêm, sửa hoặc dùng lại một thuốc cùng hoạt chất với thuốc đang dùng, hoặc cùng là thuốc kháng viêm giảm đau, thì app cảnh báo và nêu tên cả hai thuốc; đụng nhiều thuốc thì nêu đủ. App không chặn. Hai thuốc như vậy đã có sẵn thì tab Hôm nay và Tủ thuốc hiện cảnh báo, kể cả khác cữ, kèm nút "Đã hiểu".
+- [ ] AC-151 [UNIT][SIM][GĐ8]: Khi thuốc đang dùng khớp với một mục dị ứng trong thẻ khẩn cấp (cùng tên, cùng hoạt chất hoặc cùng nhóm penicillin, kháng viêm), thì có cảnh báo cả khi mục dị ứng được ghi SAU khi thêm thuốc. Mục viết tự nhiên như "kháng sinh Cefixim" hay "Paracetamol (nổi mẩn)" vẫn khớp. Thuốc khi cần khớp dị ứng thì không ghi "Uống được".
+- [ ] AC-152 [UNIT][SIM][GĐ8]: Khi mở danh sách mua thuốc, thì thấy mỗi thuốc cần thêm bao nhiêu viên cho 14, 30 hoặc 90 ngày và gửi được danh sách. Thuốc đã hết sạch nằm ở mục riêng, mặc định "Không mua". Không đọc được dữ liệu thì nói rõ, không nói là đủ thuốc.
+- [ ] AC-153 [SIM][GĐ8]: Khi uống hết viên cuối của thuốc uống hằng ngày, thì Hôm nay báo "đã hết thuốc, app dừng nhắc" ở trên cùng, chỉ nhường chỗ cho cữ đang tới giờ uống. Bấm "Đã mua thêm" thì lịch cũ được mở lại và có báo thức.
+- [ ] AC-154 [UNIT][SIM][GĐ8]: Khi ghi hạn dùng của hộp thuốc, thì app nhắc trước 14 ngày lúc 9:00, báo khi còn 30 ngày, khi hộp hết hạn trước lúc uống hết viên, và khi đã hết hạn. Hộp hết hạn thì thuốc khi cần không ghi "Uống được". Câu báo không bảo ngưng thuốc.
+- [ ] AC-155 [UNIT][SIM][GĐ8]: Khi ghi số viên đang có của thuốc khi cần, thì mỗi lần uống tự trừ, xoá lần uống thì cộng lại. Bỏ trống thì không theo dõi.
+- [ ] AC-156 [UNIT][SIM][IPHONE][GĐ8]: Khi bấm "Lấy từ Apple Health", thì số đo 30 ngày qua vào sổ, bấm lại không nhân đôi. Số MỚI NHẤT của một loại đo trong 2 giờ qua mà nguy hiểm thì hiện hướng dẫn. App không ghi gì vào Apple Health.
+- [ ] AC-157 [SIM][IPHONE][GĐ8]: Khi mở "Kiểm tra chuông", thì biết đã đủ quyền chưa, đã đặt đủ báo thức cho 2 ngày tới chưa, và nghe thử được sau 10 giây kể cả khi khoá màn hình. Chuông thử không ghi liều nào.
+- [ ] AC-158 [UNIT][SIM][GĐ8]: Khi bấm "In lịch uống thuốc" ở Tủ thuốc, thì có tờ PDF A4 chữ to ghi từng cữ, thuốc và số viên, ngày in. Thuốc không uống mỗi ngày ghi rõ chỉ uống ngày nào. Không ghi tên người dùng. Đọc dữ liệu lỗi thì báo, không in tờ thiếu thuốc.
+- [ ] AC-159 [UNIT][SIM][GĐ8]: Khi uống hết viên cuối (kể cả bấm từ màn hình khoá), thì có thông báo "Đã hết thuốc, app dừng nhắc" sau 30 phút, rồi 9:00 sáng hôm sau và 3 ngày sau nếu chưa mua thêm. Trừ đợt "Dùng lại" và nhóm đã bấm "Bỏ qua" hoặc chấm điểm.
+- [ ] AC-160 [SIM][GĐ8]: Khi đợt đã tự đóng mà số viên lại đủ (máy khác đã "Đã mua thêm"), thì đợt tự mở lại và nhắc tiếp. Đợt đã "Bỏ qua" hoặc đã chấm điểm thì không tự mở; Lịch sử, "Nhóm đã dùng" có nút "Đã mua thêm".
+- [ ] AC-161 [UNIT][GĐ8]: Những ngày hết thuốc không tính là "Quên"; báo cáo cho bác sĩ ghi "Hết thuốc".
+- [ ] AC-162 [UNIT][SIM][GĐ8]: "Dùng lại" mặc định giữ đúng cữ và số viên lần trước.
+- [ ] AC-163 [UNIT][GĐ8]: Hai hàm lượng của một thuốc uống xen kẽ ngày thì không bị cảnh báo "mới uống" ở mỗi cữ. Cùng hàm lượng, trùng ngày, uống mỗi ngày hoặc uống thưa hơn 3 ngày một lần thì vẫn cảnh báo.
+- [ ] AC-164 [UNIT][SIM][GĐ8]: Khi bác sĩ dặn nghỉ một thuốc, thì chọn được số ngày tạm ngưng (1 đến 30). Từ lúc đó app không nhắc thuốc này, kể cả cữ đang chờ; tới ngày hẹn tự nhắc lại. Hôm nay, Tủ thuốc, tờ lịch in và thẻ khẩn cấp ghi "tạm ngưng" kèm ngày uống lại. Ngày ngưng không tính là "Quên". Sửa liều lúc đang ngưng không làm thuốc chạy lại sớm.
+- [ ] AC-165 [UNIT][SIM][GĐ8]: Khi bấm "Uống lại từ bây giờ" trong cùng ngày đã tạm ngưng mà lịch vừa đổi, thì hôm nay vẫn theo lịch cũ, không nhắc thêm liều. Màn thuốc nói rõ cữ tiếp theo. Huỷ tạm ngưng phải sang được máy khác.
+- [ ] AC-166 [UNIT][GĐ8]: Tờ lịch in không bao giờ bảo uống sớm hay quá đợt: ghi "Bắt đầu từ" khi lịch mới chưa áp dụng, "Uống đến hết ... rồi thôi" cho đợt có số liều định trước, "Sau đó in tờ mới" cho thuốc N ngày một lần. Báo cáo cho bác sĩ ghi thuốc đang tạm ngưng.
+- [ ] AC-167 [UNIT][SIM][GĐ8]: Khi bấm Cài đặt, "Sao lưu dữ liệu", "Lưu dữ liệu ra file", thì có một file gồm mọi thuốc, ảnh, lịch sử, sức khoẻ và cài đặt. Màn hình nói rõ file không có mật khẩu.
+- [ ] AC-168 [UNIT][SIM][GĐ8]: Khi khôi phục vào máy chưa có thuốc và chưa đăng nhập, thì mọi bản ghi có lại như cũ, được hết hoặc không gì cả. Máy đang có thuốc hoặc đang đăng nhập thì từ chối và nói lý do. Khôi phục xong phải nhắc: liều uống sau lúc lưu không có trong file, và xoá app trên máy cũ.
+- [ ] AC-169 [UNIT][SIM][GĐ8]: Khi khôi phục từ file cũ rồi đăng nhập, thì gộp theo từng trường: phần người dùng đã sửa trên máy này từ lúc khôi phục được giữ, phần còn lại theo tài khoản. Liều bác sĩ đã đổi không bị file cũ đè, liều đã hoàn tác và thuốc đã xoá không sống lại, kể cả khi mất mạng hoặc tắt app giữa chừng.
+- [ ] AC-170 [UNIT][SIM][GĐ8]: Khi một nhóm thuốc được ghi là của người khác, thì mọi nơi có thuốc đó (Hôm nay, Tủ thuốc, màn uống, Lịch sử, thông báo, tờ lịch in, báo cáo) ghi rõ tên người. Chưa chọn gì thì là thuốc của chủ máy.
+- [ ] AC-171 [UNIT][SIM][GĐ8] (chống uống trùng): Khi một cữ có thuốc của hai người, thì màn uống hỏi "Ai uống thuốc?" và mỗi lần chỉ hiện, chỉ ghi thuốc của một người.
+- [ ] AC-172 [UNIT][SIM][GĐ8]: Khi một người đã uống mà người kia chưa, thì chuông reo lại cho người kia sau khoảng hoãn đã cài; "Bấm nhầm" trả lại đúng giờ nhắc cũ.
+- [ ] AC-173 [UNIT][SIM][IPHONE][GĐ8] (chống uống trùng): Khi chuông của cữ chung reo, thì nút thứ hai là "Mở app", không phải "Đã uống". Chuông cũ còn nút "Đã uống" cũng không ghi liều cho ai khi còn từ hai người chưa uống, chỉ hẹn nhắc lại.
+- [ ] AC-174 [UNIT][SIM][GĐ8]: Tờ lịch in và báo cáo cho bác sĩ là của từng người. Cảnh báo trùng thuốc chỉ so trong thuốc của cùng một người.
+- [ ] AC-175 [UNIT][GĐ8]: Khi file sao lưu có số vô lý, giờ cữ sai thứ tự hoặc cài đặt hỏng, thì từ chối cả file, dữ liệu máy không đổi.
+- [ ] AC-176 [UNIT][SIM][GĐ8]: Khi máy có từ hai người, thì tab Sức khoẻ hỏi "Sổ của ai?"; số đo, thuốc khi cần, lịch tái khám và thẻ khẩn cấp là của riêng từng người, màn nào cũng ghi tên. Máy một người không thấy câu hỏi này. Bản ghi cũ là của chủ máy.
+- [ ] AC-177 [UNIT][SIM][GĐ8] (chống uống trùng): Khoảng cách và mức tối đa của thuốc khi cần chỉ tính các lần uống của chính người đó, gồm cả liều theo lịch có cùng hoạt chất. Cảnh báo dị ứng so với thẻ khẩn cấp của người uống và ghi rõ tên.
+- [ ] AC-178 [SIM][GĐ8] (chống uống trùng): Khi cữ chung đã uống đủ mà có người bị ghi nhầm, thì huỷ ghi nhận được cho riêng người đó; liều của người kia giữ nguyên.
+- [ ] AC-179 [UNIT][SIM][GĐ8] (chống uống trùng): Khi bàn phím tiếng Việt làm méo tên thuốc ("ápirin", "pẩcetamol", "loảtan"), thì cảnh báo trùng hoạt chất và dị ứng vẫn nhận ra. Hai thuốc có tên gần giống nhau không bị coi là một.
+- [ ] AC-180 [UNIT][API][SIM][GĐ8] (chống uống trùng): Khi máy mẹ có thuốc của người khác, thì màn người thân ghi trạng thái và tên thuốc riêng cho từng người ở mỗi cữ; chủ máy hiện bằng tên người xem đã đặt. Server chỉ gửi thêm tên người uống, không gửi tên nhóm thuốc.
+- [ ] AC-181 [UNIT][SIM][GĐ8] (chống uống trùng): Khi mở cữ đã trễ hơn 2 giờ, thì màn uống dặn đừng uống gấp đôi. Thuốc uống từ 3 cữ một ngày, hoặc còn dưới 4 giờ tới cữ sau của chính nó, thì khuyên bỏ liều này và không chọn sẵn. App không nói thuốc nào "vẫn uống được".
+- [ ] AC-182 [UNIT][GĐ8]: Khi thuốc trễ giờ là insulin, thuốc động kinh, Parkinson, chống thải ghép hoặc tránh thai, thì app không tự khuyên mà nhắc gọi bác sĩ hoặc nhà thuốc ngay.
+- [ ] AC-183 [UNIT][IPHONE][GĐ8] (chống uống trùng): Nút "Đã uống" trên màn hình khoá không ghi thuốc đang có lời khuyên ở AC-181, AC-182; các thuốc còn lại vẫn ghi, không còn thuốc nào thì hẹn nhắc lại.
+- [ ] AC-184 [UNIT][SIM][GĐ8] (chống uống trùng): Khi hai máy ghi một người bằng hai cách viết ("bà" và "Bà", "Cô Hòa" và "Cô Hoà"), thì app coi là một người. Khác dấu thì vẫn là hai người ("Ba" và "Bà").
+- [ ] AC-185 [SIM][GĐ8] (chống uống trùng): Khi đổi người của nhóm thuốc mà người cũ không còn nhóm nào nhưng còn sổ sức khoẻ, thì app hỏi có chuyển cả sổ sang tên mới không. Chuyển thì số đo, thuốc khi cần, lần vừa uống, tái khám và dị ứng đều theo tên mới.
+- [ ] AC-186 [UNIT][GĐ8] (chống uống trùng): Khi vừa uống một thuốc kháng viêm khi cần trong 24 giờ, thì thuốc kháng viêm khi cần khác của người đó không được ghi "Uống được".
+- [ ] AC-187 [SIM][GĐ8] (chống uống trùng): Khi màn uống mở sẵn từ lúc chuông reo rồi để đó, thì mỗi phút app tính lại; thuốc vừa thành quá trễ hoặc vừa có cảnh báo thì tự bỏ chọn. Thuốc người dùng tự chọn sau khi thấy cảnh báo thì giữ nguyên.
+- [ ] AC-188 [iPhone][GĐ8] (chống uống trùng): Khi bấm "Đã uống" trên màn hình khoá mà có thuốc không được ghi, thì có thông báo kể tên thuốc chưa ghi; không ghi được thuốc nào thì chuông reo lại, kể cả đã hết số lần nhắc.
+- [ ] AC-189 [UNIT][SIM][GĐ8]: Khi hai cữ cùng chờ, thì Hôm nay đưa cữ đang tới giờ lên trước cữ uống thiếu, và bấm vào dòng cữ nào cũng mở được màn uống của cữ đó.
+- [ ] AC-190 [UNIT][GĐ8]: Khi khuyên bỏ liều, thì app chỉ sang cữ sau CHƯA uống, kể đúng ngày với thuốc cách ngày. Mọi thuốc còn lại đều nên bỏ thì nút ở Hôm nay là "Xem lời dặn", không giục uống.
+- [ ] AC-191 [SIM][GĐ8]: Khi kho trên máy bị thay hoặc mất lịch sử, thì lần đồng bộ sau tự gộp với tài khoản thay vì báo lỗi mãi.
+- [ ] AC-192 [SIM][GĐ8]: App, widget, chuông, giọng đọc, báo cáo PDF và tên file gửi đi có tiếng Việt và tiếng Anh. Mặc định theo ngôn ngữ iPhone: máy tiếng Việt là tiếng Việt, máy tiếng khác là tiếng Anh. Đổi riêng được ở Cài đặt → "Ngôn ngữ · Language", mở lại app thì có hiệu lực. Chữ người dùng tự gõ (tên thuốc, bệnh, ghi chú) giữ nguyên.
+- [ ] AC-193 [UNIT][GĐ8]: Mọi câu trên app đều có bản tiếng Anh, đủ các chỗ điền số và tên như bản tiếng Việt, không sót chữ tiếng Việt.
+- [ ] AC-194 [SIM][IPHONE][GĐ8]: Khi đổi ngôn ngữ, thì các chuông đã hẹn được đặt lại bằng ngôn ngữ mới, số chuông và giờ không đổi.
+- [ ] AC-195 [UNIT][SIM][GĐ8]: Số cấp cứu ở bản tiếng Việt luôn là 115. Bản tiếng Anh theo vùng của iPhone (Việt Nam 115, Mỹ 911, Anh 999, Úc 000), vùng lạ là 112. Giờ viết kiểu 12 hay 24 giờ theo vùng.
+- [ ] AC-196 [UNIT][GĐ8]: Email gửi mã đăng nhập viết bằng ngôn ngữ của app.
+- [ ] AC-197 [SIM][GĐ8]: Khi giữ nút cộng hoặc trừ ở màn đếm viên, thì số chạy liên tục. Nút số viên mỗi lần uống vẫn phải bấm từng cái.
+- Mọi tính năng GĐ8 đều miễn phí.
 
 ## Câu hỏi mở
 (PM được giao tự quyết; các dòng dưới là giả định đã chọn, không chờ duyệt.)
@@ -279,3 +343,14 @@ Người uống thuốc (mẹ) dùng app được ngay không cần tài khoản
 - Q-44 (PM chốt theo điều kiện 1 của nghiệm thu lần 3): hai phần sau chuyển sang kiểm trên iPhone thật với Sandbox của Apple trước khi phát hành, không tính Không đạt và không ghi là Đạt đủ.
   - AC-123, khôi phục mở lại Plus: StoreKitTest giữ giao dịch ngay trên máy và app đọc `currentEntitlements` lúc mở, nên không có trạng thái "có quyền nhưng máy chưa biết". Xoá giao dịch trong phiên test thì không còn gì để khôi phục (ca này đã kiểm: "Không tìm thấy giao dịch để khôi phục.").
   - AC-128, mất mạng thật: máy ảo dùng chung mạng với máy Mac, tắt mạng là cắt luôn phiên làm việc và các app khác của người dùng. StoreKitTest cũng không đi qua mạng nên tắt mạng không thêm bằng chứng cho phần quyền Plus.
+- Q-45 (GĐ8, giả định đã chọn): ngưỡng huyết áp, đường huyết và cách đo theo CDC, American Heart Association và hướng dẫn đo tại nhà trong nước; chỉ dùng để khuyên đo lại, gọi bác sĩ hoặc 115. Cần bác sĩ hoặc dược sĩ đọc lại câu chữ trước khi phát hành.
+- Q-46 (GĐ8, KHÔNG làm): kiểm tra tương tác thuốc, vì cần nguồn dữ liệu có bản quyền và người chịu trách nhiệm chuyên môn. App chỉ có một bảng nhỏ các hoạt chất hay bị uống trùng (paracetamol, thuốc kháng viêm giảm đau, aspirin, amoxicillin, ampicillin); không khớp KHÔNG có nghĩa là an toàn, và app không bao giờ nói là an toàn.
+- Q-48 (GĐ8, lỗi của iOS 26.5): bảng xin quyền của Apple Health bỏ sót dòng Huyết áp. App chỉ chỗ bật tay trong Cài đặt; bản iOS sau sửa thì câu chỉ dẫn tự ẩn sau lần đọc được huyết áp đầu tiên.
+- Q-49 (GĐ8, chưa làm): hai máy cùng lấy số từ Apple Health, một máy xoá một số thì máy kia có thể lấy lại số đó.
+- Q-50 (GĐ8, giới hạn): file sao lưu không mã hoá, vì người lớn tuổi quên mật khẩu là mất dữ liệu. Những ngày giữa lúc lưu và lúc khôi phục bị tính là "Quên".
+- Q-51 (GĐ8, giới hạn): đang tạm ngưng mà đổi múi giờ về phía tây thì có thể được nhắc sớm một cữ trước ngày hẹn.
+- Q-52 (GĐ8, giới hạn): số đo lấy từ Apple Health luôn là của chủ máy.
+- Q-53 (GĐ8, giới hạn): sau khi khôi phục, máy này và tài khoản cùng sửa một trường của một thuốc thì máy này thắng, app không hỏi lại.
+- Q-54 (GĐ8, giới hạn): đang chờ chuông nhắc người thứ hai mà đổi chủ nhóm thuốc vừa uống sang chính người đó, thì cữ thành "uống một phần" và không reo nữa; Hôm nay vẫn ghi còn thuốc chưa uống.
+- Q-55 (GĐ8, cần bác sĩ hoặc dược sĩ duyệt): quy tắc trễ liều theo Specialist Pharmacy Service (NHS, 04/03/2025). Nguồn chỉ ghi "trong vài giờ", app lấy 4 giờ; dabigatran lấy 6 giờ theo Medsafe. Danh sách thuốc có quy tắc riêng chỉ gồm tên hay gặp.
+- Q-47 (GĐ8, thứ tự phát hành): máy chủ phải lên bản có `care_record` trước app; máy chủ cũ từ chối cả lô đồng bộ có loại bản ghi này.

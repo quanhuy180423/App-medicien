@@ -7,6 +7,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @State private var language = AppLanguage.code
     @State private var settings = AppSettings.load()
     @State private var editing: Slot?
     @Environment(AccountStore.self) private var account
@@ -29,7 +30,7 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                group("Tài khoản và đồng bộ") { accountBlock.disabled(account.deletingAccount) }
+                group(tr("Tài khoản và đồng bộ")) { accountBlock.disabled(account.deletingAccount) }
                 NavigationLink { RelativesView() } label: {
                     Card {
                         HStack(spacing: 12) {
@@ -42,7 +43,7 @@ struct SettingsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                group("Giờ các cữ") {
+                group(tr("Giờ các cữ")) {
                     ForEach(Slot.allCases, id: \.self) { slot in
                         HStack {
                             Text(slot.title).font(.title2.weight(.semibold))
@@ -51,24 +52,56 @@ struct SettingsView: View {
                         }
                     }
                 }
-                group("Khi chưa uống") {
+                group(tr("Khi chưa uống")) {
                     Text("Nhắc lại sau").font(.title2.weight(.semibold))
-                    chips([5, 10, 15], selected: Int(settings.reminder.interval / 60), text: { "\($0) phút" }) { m in
+                    chips([5, 10, 15], selected: Int(settings.reminder.interval / 60), text: { tr("\($0) phút") }) { m in
                         change { $0.reminder.interval = TimeInterval(m * 60) }
                     }
                     Text("Nhắc tối đa").font(.title2.weight(.semibold)).padding(.top, 8)
-                    chips([2, 3, 4, 5], selected: settings.reminder.maxRings, text: { "\($0) lần" }) { n in
+                    chips([2, 3, 4, 5], selected: settings.reminder.maxRings, text: { tr("\($0) lần") }) { n in
                         change { $0.reminder.maxRings = n }
                     }
                 }
-                group("Sắp hết thuốc") {
+                NavigationLink { AlarmCheckView() } label: {
+                    Card {
+                        HStack(spacing: 12) {
+                            Label("Kiểm tra chuông", systemImage: "bell.badge").font(.title2.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Color.ink2).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 36)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                group(tr("Sắp hết thuốc")) {
                     Text("Báo khi còn đủ").font(.title2.weight(.semibold))
                     AdaptiveRow {
-                        stepButton("Bớt", icon: "minus", enabled: settings.lowStockDays > 1) { change { $0.lowStockDays -= 1 } }
+                        stepButton(tr("Bớt"), icon: "minus", enabled: settings.lowStockDays > 1) { change { $0.lowStockDays -= 1 } }
                         Text("\(settings.lowStockDays) ngày").font(.title2.weight(.bold)).frame(maxWidth: .infinity)
-                        stepButton("Thêm", icon: "plus", enabled: settings.lowStockDays < 10) { change { $0.lowStockDays += 1 } }
+                        stepButton(tr("Thêm"), icon: "plus", enabled: settings.lowStockDays < 10) { change { $0.lowStockDays += 1 } }
                     }
                 }
+                NavigationLink { BackupView(onRestored: { settings = AppSettings.load() }) } label: {
+                    Card {
+                        HStack(spacing: 12) {
+                            Label("Sao lưu dữ liệu", systemImage: "externaldrive").font(.title2.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Color.ink2).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 36)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                group("Ngôn ngữ · Language") {
+                    CapsuleChoice(options: [("Tiếng Việt", "vi"), ("English", "en")], selection: $language)
+                    if language != AppLanguage.code {
+                        Text(verbatim: language == "en" ? "Close the app completely, then open it again to see English." : "Hãy đóng hẳn app rồi mở lại để app chuyển sang tiếng Việt.")
+                            .font(.title3.weight(.semibold))
+                    }
+                }
+                .onChange(of: language) { _, code in AppLanguage.choose(code) }
                 plusRow
             }
             .padding(16)
@@ -99,7 +132,7 @@ struct SettingsView: View {
             Button("Giữ lại", role: .cancel) {}
             Button("Xoá tài khoản", role: .destructive) { Task { await deleteAccount() } }
         } message: {
-            Text("Tài khoản, dữ liệu đã đồng bộ trên máy chủ và mọi liên kết người thân sẽ bị xoá vĩnh viễn. Thuốc, lịch sử và báo thức trên máy này vẫn còn. Gói Medicine Plus không tự huỷ, hãy huỷ ở Quản lý gói.")
+            Text("Tài khoản, dữ liệu đã đồng bộ trên máy chủ và mọi liên kết người thân sẽ bị xoá vĩnh viễn. Thuốc, lịch sử và báo thức trên máy này vẫn còn. Gói Plus không tự huỷ, hãy huỷ ở Quản lý gói.")
         }
         .alert("Đăng xuất?", isPresented: $confirmSignOut) {
             Button("Giữ lại", role: .cancel) {}
@@ -124,7 +157,7 @@ struct SettingsView: View {
             Card {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Label("Medicine Plus", systemImage: "star.circle").font(.title2.weight(.semibold))
+                        Label("Gói Plus", systemImage: "star.circle").font(.title2.weight(.semibold))
                         if PlusStore.shared.isPlus { Text("Đang dùng").font(.title3).foregroundStyle(Color.ink2) }
                     }
                     Spacer()
@@ -141,8 +174,8 @@ struct SettingsView: View {
     /// (AC-21, 22, 29, 30, 44). Không chặn gì khác.
     @ViewBuilder private var accountBlock: some View {
         if account.record.identity == nil {
-            statusLine("Chưa đăng nhập", icon: "person.crop.circle.badge.questionmark", color: .ink2)
-            BigButton(title: "Đăng nhập") { loginSheet = EmailLogin() }
+            statusLine(tr("Chưa đăng nhập"), icon: "person.crop.circle.badge.questionmark", color: .ink2)
+            BigButton(title: tr("Đăng nhập")) { loginSheet = EmailLogin() }
         } else {
             boundAccountBlock
         }
@@ -155,24 +188,24 @@ struct SettingsView: View {
                 .accessibilityLabel(identity.spoken)
         }
         switch account.record.mode(now: now) {
-        case .signedIn: statusLine("Đã đăng nhập", icon: "checkmark.circle", color: .okGreen)
-        case .noServer: statusLine("Chưa đăng nhập được máy chủ. Dữ liệu vẫn an toàn trên máy", icon: "exclamationmark.triangle.fill", color: .waitAmber)
-        case .expired: statusLine("Cần đăng nhập lại để đồng bộ", icon: "lock.fill", color: .waitAmber)
-        case .localOnly: statusLine("Chưa đăng nhập", icon: "person.crop.circle.badge.questionmark", color: .ink2)
+        case .signedIn: statusLine(tr("Đã đăng nhập"), icon: "checkmark.circle", color: .okGreen)
+        case .noServer: statusLine(tr("Chưa đăng nhập được máy chủ. Dữ liệu vẫn an toàn trên máy"), icon: "exclamationmark.triangle.fill", color: .waitAmber)
+        case .expired: statusLine(tr("Cần đăng nhập lại để đồng bộ"), icon: "lock.fill", color: .waitAmber)
+        case .localOnly: statusLine(tr("Chưa đăng nhập"), icon: "person.crop.circle.badge.questionmark", color: .ink2)
         case .signedOut: EmptyView()
         }
         if account.record.mode(now: now) == .signedIn {
             syncLine
-            SecondaryButton(title: "Đồng bộ ngay") { Task { await sync.syncNow() } }
+            SecondaryButton(title: tr("Đồng bộ ngay")) { Task { await sync.syncNow() } }
                 .disabled(sync.phase == .syncing)
         } else if account.record.showsReLogin(now: now) {
-            BigButton(title: signingIn ? "Đang đăng nhập..." : "Đăng nhập lại") { Task { await reSignIn() } }
+            BigButton(title: signingIn ? tr("Đang đăng nhập...") : tr("Đăng nhập lại")) { Task { await reSignIn() } }
                 .disabled(signingIn)
             if let signInError { statusLine(signInError, icon: "exclamationmark.triangle.fill", color: .danger) }
         }
         if account.record.showsSignOut(now: now) {
             Divider().overlay(Color.divider)
-            SecondaryButton(title: "Đăng xuất", color: .danger) { confirmSignOut = true }
+            SecondaryButton(title: tr("Đăng xuất"), color: .danger) { confirmSignOut = true }
             Button {
                 deleteError = nil
                 confirmDelete = true
@@ -197,9 +230,9 @@ struct SettingsView: View {
         case .syncing:
             Label { Text("Đang đồng bộ...") } icon: { ProgressView() }
                 .font(.title3.weight(.bold)).foregroundStyle(Color.ink2)
-        case .upToDate(let at): statusLine("Đã đồng bộ lúc \(clockHHmm(at, calendar: cal))", icon: "checkmark.circle", color: .okGreen)
-        case .pending(let n): statusLine("Chờ đồng bộ (\(n) thay đổi)", icon: "clock", color: .waitAmber)
-        case .failed: statusLine("Chưa đồng bộ được. Dữ liệu vẫn an toàn trên máy", icon: "exclamationmark.triangle.fill", color: .waitAmber)
+        case .upToDate(let at): statusLine(tr("Đã đồng bộ lúc \(clockHHmm(at, calendar: cal))"), icon: "checkmark.circle", color: .okGreen)
+        case .pending(let n): statusLine(tr("Chờ đồng bộ (\(n) thay đổi)"), icon: "clock", color: .waitAmber)
+        case .failed: statusLine(tr("Chưa đồng bộ được. Dữ liệu vẫn an toàn trên máy"), icon: "exclamationmark.triangle.fill", color: .waitAmber)
         }
     }
 
@@ -223,7 +256,7 @@ struct SettingsView: View {
         switch outcome {
         case .failed:
             signInError = provider == .google ? GoogleSignIn.failedText
-                : "Chưa đăng nhập được. Hãy kiểm tra tài khoản Apple trên máy rồi thử lại."
+                : tr("Chưa đăng nhập được. Hãy kiểm tra tài khoản Apple trên máy rồi thử lại.")
         case .notConfigured: signInError = GoogleSignIn.notReadyText
         case .differentAccount(let decision): mismatch = decision
         case .success, .noServer, .cancelled: break
@@ -233,7 +266,7 @@ struct SettingsView: View {
 
     private func deleteAccount() async {
         deleteError = await account.deleteAccount()
-        AccessibilityNotification.Announcement(deleteError ?? "Chưa đăng nhập").post()
+        AccessibilityNotification.Announcement(deleteError ?? tr("Chưa đăng nhập")).post()
     }
 
     private func change(_ edit: (inout AppSettings) -> Void) {
@@ -312,7 +345,7 @@ struct SettingsView: View {
 
 extension Slot: @retroactive Identifiable { public var id: String { rawValue } }
 
-/// Bảng chọn giờ: giữ giờ đang chọn trong state và chỉ lưu một lần khi đóng (nút "Xong" hoặc vuốt xuống),
+/// Bảng chọn giờ: giữ giờ đang chọn trong state và chỉ lưu một lần khi đóng (nút tr("Xong") hoặc vuốt xuống),
 /// để mỗi nấc cuộn không lưu và đặt lại báo thức. Giờ sai thứ tự thì không lưu, giữ giờ cũ.
 private struct TimeSheet: View {
     let slot: Slot
@@ -349,10 +382,10 @@ private struct TimeSheet: View {
                     .font(.title3.weight(.bold)).foregroundStyle(Color.danger)
                     .padding(.horizontal, 16)
             }
-            BigButton(title: "Xong", action: done).disabled(!ok).padding(.horizontal, 16)
+            BigButton(title: tr("Xong"), action: done).disabled(!ok).padding(.horizontal, 16)
         }
         .presentationDetents([.medium])
-        .environment(\.locale, Locale(identifier: "en_GB")) // bánh xe 24 giờ, khớp "18:30"
+        .environment(\.locale, Locale(identifier: AppLanguage.twelveHour ? "en_US" : "en_GB")) // bánh xe khớp cách viết giờ của app
         .onDisappear {
             if time != initial, isValid(time) { commit(time) }
         }

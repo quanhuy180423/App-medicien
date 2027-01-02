@@ -40,15 +40,41 @@ extension Snapshot {
     public func featured(now: Date) -> DoseKey? {
         let today = keys(on: DayStamp(now, calendar: calendar), now: now)
         let statuses = today.map { ($0, status(of: $0, now: now)) }
-        if let open = statuses.first(where: { k, s in
-            (s?.isOpenish ?? false) && now < k.cutoff(times: times, calendar: calendar)
-        }) { return open.0 }
+        // Người này đã uống, người kia đã bấm bỏ qua: cữ xong rồi, đừng mời "Uống nốt" cả ngày.
+        let open = statuses.filter { k, s in
+            (s?.isOpenish ?? false) && ringStatus(of: k, now: now) != .skipped && now < k.cutoff(times: times, calendar: calendar)
+        }
+        // Cữ trưa đang tới giờ đứng trước cữ sáng uống thiếu: cữ thiếu đã thôi nhắc, che mất cữ trưa thì không ghi được.
+        if let first = open.first(where: { if case .partial = $0.1 { false } else { true } }) ?? open.first { return first.0 }
         return statuses.first(where: { $0.1 == .notYet })?.0
     }
 
     /// Cữ mở thẳng màn uống khi chạm widget: cữ đang nêu bật và đã tới giờ, như nút "Uống ngay" ở Hôm nay.
     public func doseToTake(now: Date) -> DoseKey? {
         featured(now: now).flatMap { status(of: $0, now: now)?.isOpenish == true ? $0 : nil }
+    }
+
+    /// Cữ có thuốc đầu tiên từ ngày `day`; dùng khi hôm nay không có cữ nào (thuốc uống theo thứ hay cách ngày).
+    public func nextKey(from day: DayStamp, now: Date) -> DoseKey? {
+        for offset in 0..<Self.maxAlarmDays {
+            if let key = keys(on: day.adding(days: offset, calendar: calendar), now: now).first { return key }
+        }
+        return nil
+    }
+
+    /// Số ngày liền gần nhất mà mọi cữ đều uống đủ. Ngày không có cữ nào thì bỏ qua; hôm nay chưa xong thì chưa tính, không làm đứt.
+    public func fullDayStreak(now: Date, limit: Int = 365) -> Int {
+        let today = DayStamp(now, calendar: calendar)
+        guard let first = meds.map(\.effectiveStart.day).min(), first <= today else { return 0 }
+        var streak = 0
+        for back in 0..<limit {
+            let day = today.adding(days: -back, calendar: calendar)
+            guard day >= first else { break }
+            let keys = keys(on: day, now: now)
+            if keys.isEmpty { continue }
+            if keys.allSatisfy({ if case .taken = status(of: $0, now: now) { true } else { false } }) { streak += 1 } else if back > 0 { break }
+        }
+        return streak
     }
 
     /// Thuốc chưa ghi nhận ở cữ này mà lần uống gần nhất còn quá gần: ID thuốc → giờ lần uống đó.
@@ -58,9 +84,30 @@ extension Snapshot {
     public func spacingWarnings(at key: DoseKey, now: Date) -> [UUID: Date] {
         var result: [UUID: Date] = [:]
         for med in scheduledMeds(at: key, now: now) {
-            guard case .warn(let hours) = med.spacing, !index.has(med.id, at: key),
-                  let last = index.byMed[med.id]?.values.joined().filter({ $0.key != key }).max(by: { $0.takenAt < $1.takenAt })
-            else { continue }
+            guard !index.has(med.id, at: key) else { continue }
+            let spacing: Double? = if case .warn(let hours) = med.spacing { hours } else { nil }
+            if let spacing, let other = outside[med.id]?.max(), now.timeIntervalSince(other) < spacing * 3600 {
+                result[med.id] = other
+                continue
+            }
+            if let load = relief[med.id]?.first(where: { $0.blocks(now: now) }), let last = load.taken.max() {
+                result[med.id] = last
+                continue
+            }
+            // Cùng thuốc nhưng khác mã (xoá rồi thêm lại, hoặc dùng lại đợt mới): thuốc uống theo tuần không được uống lại ngay.
+            if let rule = med.rule, let twin = twins[med.id]?.max(),
+               abs(key.day.ordinal - DayStamp(twin, calendar: calendar).ordinal) < rule.minGap {
+                result[med.id] = twin
+                continue
+            }
+            guard let last = index.byMed[med.id]?.values.joined().filter({ $0.key != key }).max(by: { $0.takenAt < $1.takenAt }) else { continue }
+            // Thuốc không uống mỗi ngày: đổi ngày uống (Thứ Hai sang Thứ Ba) làm hai liều sát nhau hơn lịch cho phép.
+            // Uống methotrexat hai ngày liền thay vì mỗi tuần đã từng gây chết người, nên cảnh báo cả khi đã tắt "Khi uống gần nhau".
+            if let rule = med.rule, key.day != last.key.day, abs(key.day.ordinal - last.key.day.ordinal) < rule.minGap {
+                result[med.id] = last.takenAt
+                continue
+            }
+            guard let hours = spacing else { continue }
             let slotGap = abs(key.start(times: times, calendar: calendar).timeIntervalSince(last.key.start(times: times, calendar: calendar)))
             guard now.timeIntervalSince(last.takenAt) < min(hours * 3600, slotGap - min(3600, slotGap / 2)) else { continue }
             result[med.id] = last.takenAt

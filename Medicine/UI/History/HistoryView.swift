@@ -17,7 +17,7 @@ struct HistoryView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                CapsuleChoice(options: [("Theo ngày", false), ("Nhóm đã dùng", true)], selection: $showGroups)
+                CapsuleChoice(options: [(tr("Theo ngày"), false), (tr("Nhóm đã dùng"), true)], selection: $showGroups)
                     .padding(.horizontal, 16).padding(.vertical, 8)
                 if showGroups {
                     PastGroupsView()
@@ -41,10 +41,14 @@ struct HistoryView: View {
         let first = meds.filter { !$0.isGone }.map { DayStamp($0.startDate, calendar: snap.calendar) }.min()
         let days = (0..<14).map { today.adding(days: -$0, calendar: snap.calendar) }.filter { d in first.map { d >= $0 } ?? false }
         let summary = snap.adherence(days: 7, now: now)
+        let streak = snap.fullDayStreak(now: now)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("7 ngày qua: uống đủ \(summary.taken) trên \(summary.total) cữ").font(.title3).foregroundStyle(Color.ink2)
-                SecondaryButton(title: "Báo cáo cho bác sĩ", icon: "doc.text") { showReport = true }
+                if streak >= 2 {
+                    Label("\(streak) ngày liền uống đủ thuốc", systemImage: "flame.fill").font(.title3.weight(.bold)).foregroundStyle(Color.waitAmber)
+                }
+                SecondaryButton(title: tr("Báo cáo cho bác sĩ"), icon: "doc.text") { showReport = true }
                 ForEach(Array(days.enumerated()), id: \.element) { back, day in
                     let keys = snap.keys(on: day, now: now)
                     if !keys.isEmpty {
@@ -63,8 +67,8 @@ struct HistoryView: View {
     /// "Hôm nay, 15 tháng 10", "Hôm qua, 14 tháng 10", "Thứ Ba, 13 tháng 10".
     private func label(_ day: DayStamp, back: Int, calendar: Calendar) -> String {
         switch back {
-        case 0: "Hôm nay, " + dayText(day)
-        case 1: "Hôm qua, " + dayText(day)
+        case 0: tr("Hôm nay, ") + dayText(day)
+        case 1: tr("Hôm qua, ") + dayText(day)
         default: weekdayDayText(day, calendar: calendar)
         }
     }

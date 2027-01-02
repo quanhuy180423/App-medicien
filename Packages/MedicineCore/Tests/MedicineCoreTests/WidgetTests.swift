@@ -22,7 +22,7 @@ struct WidgetTests {
     func headline(_ d: WidgetData, _ now: Date) -> String {
         switch d.content(now: now, calendar: vnCal).headline {
         case .dose(let row): "\(row.title) | \(row.text)"
-        case .note(let note): note.rawValue
+        case .note(let note): note.text
         }
     }
 
@@ -42,7 +42,7 @@ struct WidgetTests {
         func line(_ d: WidgetData, _ now: Date) -> String { d.content(now: now, calendar: vnCal).line }
         #expect(line(try data(snap()), oct(15, 7, 0)) == "Sáng: cữ tới 08:00")
         #expect(line(try data(snap()), oct(15, 8, 0)) == "Sáng: chưa uống")
-        #expect(line(try data(snap([])), oct(15, 8, 0)) == "Chưa có thuốc")
+        #expect(line(try data(snap([])), oct(15, 8, 0)) == "Không có thuốc đang uống")
         #expect(line(try data(snap(nil, twice)), oct(15, 9, 0)) == "Có thể uống trùng, mở app")
     }
 
@@ -102,7 +102,7 @@ struct WidgetTests {
     }
 
     @Test func noMedsAndNoDosesToday() throws {
-        #expect(headline(try data(snap([])), oct(15, 9, 0)) == "Chưa có thuốc")
+        #expect(headline(try data(snap([])), oct(15, 9, 0)) == "Không có thuốc đang uống")
         #expect(headline(try data(snap([med(start: 17, slots: [.sang], total: 5)])), oct(15, 9, 0)) == "Hôm nay không có cữ")
     }
 

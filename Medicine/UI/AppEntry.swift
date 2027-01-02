@@ -5,7 +5,7 @@ import SwiftUI
 /// Cổng vào app: RootView luôn được dựng (báo thức vẫn tìm được cữ đang reo, AC-26..28); khi chưa đăng nhập,
 /// LoginView phủ lên trên. Màn báo thức ở cửa sổ riêng (`AlarmWindowAnchor`) nên phủ lên cả LoginView.
 struct AppEntry: View {
-    @State private var router = AppRouter()
+    @State private var router = AppRouter.shared
     @State private var account = AccountStore.shared
     /// Bước đang dở của luồng Email, trong bộ nhớ; xoá khi đăng nhập xong hoặc đăng xuất (AC-83).
     @State private var emailLogin = EmailLogin()

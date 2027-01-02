@@ -784,3 +784,92 @@ Kiểm:
 - Lỗi thấy khi thử, đã sửa: ở lần nhắc cuối, màn uống chỉ có "Đã uống" và "Bỏ qua cữ này", nên chạm nhầm widget là không có đường lui.
 - Cỡ lớn hiện đúng trong thư viện tiện ích của iOS. Đổi widget cỡ vừa đang có sang cỡ lớn trên màn hình chính thì hai lần đều không đổi, chưa rõ do máy ảo, do trang hết chỗ hay do widget.
 - Chưa kiểm: iPhone thật; cỡ lớn đặt trên màn hình chính; dòng cạnh ngày giờ trên màn hình khoá; VoiceOver.
+
+# GĐ8: Sổ sức khoẻ và lịch uống không phải mỗi ngày (31/12/2026)
+- 241 test lõi, 56 test API và 2 test đơn vị backend qua; Debug và Release build được; bản Release không chứa chuỗi của dữ liệu mẫu và đăng nhập thử. Máy ảo gd3fix-tmp (iOS 26.5).
+- Cài đè lên kho dữ liệu cũ: còn đủ 8 thuốc, 30 lần uống, 6 đợt, 15 bản ghi sức khoẻ.
+- Chống uống trùng: sau khi ghi Hapacol lúc 21:44, Panadol ở cữ tối tự bỏ chọn dù đã tắt giãn cách; xác nhận cữ thì chỉ lưu Omeprazol và Metformin.
+- Sổ sức khoẻ: huyết áp 185/125, đường huyết 3,5 và 18 mmol/L hiện hướng dẫn kèm "Gọi 115". Gõ 25 thì app hỏi đơn vị và không lưu khi chưa chọn.
+- Thẻ khẩn cấp: mã QR giải ra đúng nội dung. Tái khám: thông báo đã nằm trong hàng đợi của máy. Cảnh báo dị ứng Penicillin hiện khi thêm thuốc. Báo cáo PDF có phần sổ sức khoẻ.
+- Đồng bộ với backend ở máy: 68 bản ghi lên đủ. Giả lập máy thứ hai đồng bộ lần đầu bằng cách xoá dấu đồng bộ và đổi thẻ trên máy chủ: thẻ gộp đủ hai mục dị ứng và hai người liên hệ, số bản ghi không tăng.
+- Lỗi do soát độc lập tìm ra, đã sửa: khoảng cách trên 24 giờ bị bỏ qua ở thuốc khi cần; cữ hằng ngày không xét mức tối đa của thuốc khi cần; máy dùng lịch Phật giáo sai ngày; mmol/L bị hiểu là mg/dL; xoá rồi thêm lại thuốc hằng tuần làm mất cảnh báo; đồng bộ lần đầu đè thẻ khẩn cấp; loại bản ghi lạ làm hỏng cả lần kéo về.
+- Lỗi thấy khi thử, đã sửa: biểu đồ chỉ có vài lần đo trong một ngày hiện nhãn ngày lặp lại; đường huyết rất cao chưa có hướng dẫn; chạm mép ô nhập thì chữ vào ô khác.
+- Chưa kiểm: hai máy thật cùng lúc; Siri; nghe giọng đọc; báo thức reo thật và giới hạn số báo thức của AlarmKit; màn khi người dùng tắt thông báo; cảnh báo dị ứng khi dùng lại nhóm thuốc. Câu chữ y tế chưa có bác sĩ hoặc dược sĩ đọc lại.
+
+# GĐ8, đợt 2 đến 4: trùng hoạt chất, dị ứng, hạn dùng, hết thuốc, tờ lịch in (01/01/2027)
+- 270 test lõi, 56 test API và 2 test đơn vị backend qua; Debug và Release build được; bản Release không chứa chuỗi của dữ liệu mẫu và đăng nhập thử. Máy ảo gd3fix-tmp (iOS 26.5).
+- Cảnh báo: Mobic với Voltaren, Curam với dị ứng Penicillin hiện ở Hôm nay. Thuốc khi cần quá hạn không ghi "Uống được".
+- Hạn dùng: ghi, sửa, bỏ hạn được; màn chi tiết thuốc hiện "Còn 20 ngày là hết hạn"; thông báo hạn dùng có trong hàng chờ của iOS.
+- Hết thuốc: thông báo "Đã hết thuốc, app dừng nhắc" có trong hàng chờ, mua thêm thì gỡ. "Bỏ qua" rồi vẫn mua thêm được từ Lịch sử, Nhóm đã dùng; đợt mở lại và ngày trống được ghi vào lịch sử liều.
+- Giả lập hai máy bằng cách sửa kho dữ liệu demo: đợt đã tự đóng, số viên tăng thì tự mở lại; không tăng thì vẫn đóng; đã "Bỏ qua" thì không tự mở.
+- "Dùng lại" Amlodipin 5 ngày: cần 5 viên, giữ "Sáng 1 viên".
+- Tờ lịch in: PDF một trang A4, ghi "CHỈ Thứ Bảy hằng tuần" cho thuốc hằng tuần; đóng bảng chia sẻ thì tệp tạm bị xoá.
+- Lỗi thấy khi thử, đã sửa: ghi hạn dùng đè mất thuốc khi cần; năm hiện "2.026"; mua thêm lúc nửa đêm bị hiểu là "lịch mới chờ từ ngày mai".
+- Lỗi do soát độc lập tìm ra, đã sửa: hai máy lệch nhau làm đợt đóng dù còn thuốc; hết viên không báo ra ngoài app; dị ứng viết kèm dấu câu hoặc tên ngắn không khớp; cùng hãng hoặc cùng gốc muối bị báo dị ứng nhầm; hai hàm lượng xen kẽ bị cảnh báo mỗi cữ; "Dùng lại" ép tối thiểu 2 liều mỗi ngày; ngày hết thuốc bị tính là quên; hai số đo cùng nguy hiểm chỉ hiện một lời khuyên.
+- Chưa sửa: nếu iPhone nhận ít hơn 45 báo thức thì lời nhắc "Mở app" vẫn tính như đặt đủ (đã ghi `ponytail:`).
+- Chưa kiểm: hai máy thật cùng đồng bộ; số đo nguy hiểm lấy từ Apple Health sau lần sửa này; câu trả lời của Siri; cỡ chữ lớn nhất ở các thẻ mới; in ra giấy thật. Câu chữ y tế chưa có bác sĩ hoặc dược sĩ đọc lại.
+
+# GĐ8, đợt 5: tạm ngưng thuốc tới ngày hẹn (01/01/2027)
+- 275 test lõi qua (thêm 5 test cho tạm ngưng); Debug và Release build được.
+- Máy ảo gd3fix-tmp: tạm ngưng Canxi D3 3 ngày thì Hôm nay ghi "đang tạm ngưng, uống lại từ Thứ Hai, 4 tháng 1", nhóm không tự đóng. "Uống lại từ bây giờ" trả lịch về như cũ. Thẻ tạm ngưng ở cỡ chữ lớn nhất không bị cắt.
+- Lỗi thấy khi thử, đã sửa: tờ chọn ngày ghi "từ sáng" cho cả thuốc uống trưa.
+- Chưa kiểm: qua ngày hẹn thật xem chuông reo lại (mới kiểm bằng test); máy người thân và bản đồng bộ khi thuốc đang tạm ngưng.
+
+# GĐ8, đợt 6: soi lỗi tạm ngưng, sao lưu ra file (01/01/2027)
+- 285 test lõi qua (thêm 10 test); Debug và Release build được; bản Release không có mã thử.
+- Soi lỗi độc lập phần tạm ngưng và tờ lịch in ra 13 điểm. Đã sửa 10, gồm hai lỗi nặng: uống lại trong ngày có thể nhắc thêm liều; huỷ ngưng không sang máy thứ hai nên máy đó im tới 30 ngày. Còn 3 điểm là giới hạn đã ghi: đổi múi giờ (Q-51), thuốc hằng tuần ngưng gần 30 ngày chỉ có thông báo "Mở app", máy ngoại tuyến sửa sau thì bản sau thắng.
+- Máy ảo gd3fix-tmp: lưu file (7 nhóm, 9 thuốc, 39 lần uống, 17 bản ghi sức khoẻ), khôi phục vào máy trống, so từng trường thì khớp. Máy đang có thuốc thì bị từ chối.
+- Với máy chủ chạy tại máy: trên tài khoản giảm Metformin còn 1 cữ, hoàn tác một liều, bỏ Vitamin C, đổi giờ sáng 7:00; khôi phục file cũ rồi đăng nhập thì cả bốn đều đúng như AC-169.
+- Lỗi thấy khi thử, đã sửa: hai câu nhắc sau khi khôi phục bị thanh tab che.
+- Chưa kiểm: gửi file qua Zalo hay AirDrop giữa hai iPhone thật; file có nhiều ảnh lớn; hai máy thật cùng đồng bộ việc huỷ tạm ngưng.
+
+# GĐ8, đợt 7: soi lỗi sao lưu, thuốc của ai (01/01/2027)
+- 295 test lõi qua (thêm 10 test); Debug và Release build được; bản Release không có mã thử.
+- Soi lỗi độc lập phần sao lưu và đồng bộ đầu ra 9 điểm, đã sửa cả 9. Ba lỗi nặng: sửa thuốc trong lúc đồng bộ đầu làm file cũ đè tài khoản; đẩy xong mà kéo lỗi thì mất các sửa sau đó; khôi phục, dùng vài tuần rồi mới đăng nhập thì mất hết sửa đổi và thuốc đã xoá sống lại. Cách mới: gộp ba bên theo từng trường (`Sync.rebase`).
+- Với máy chủ chạy tại máy: tài khoản có Metformin trưa 2 viên; khôi phục file ghi 1 viên, sửa số viên còn lại thành 77, xoá Canxi D3, rồi đăng nhập. Kết quả 2 viên, còn 77, Canxi D3 không về lại; lần đồng bộ sau vẫn vậy. Tắt máy chủ ở lần đầu rồi mở lại: cùng kết quả. Tài khoản trống: đẩy lên đủ, không mất gì.
+- Máy ảo gd3fix-tmp, cữ trưa có thuốc của tôi và Ba Lan: màn uống hỏi "Ai uống thuốc?"; ghi cho tôi thì chỉ Metformin được lưu, chuông reo lại sau 5 phút cho Ba Lan; "Bấm nhầm" xoá liều và trả giờ nhắc cũ. Tờ lịch in và báo cáo 7 ngày của Ba Lan chỉ có Canxi D3, tiêu đề có tên.
+- Chạy thẳng hành động "Đã uống" của chuông khi cả hai chưa uống: không ghi liều nào, hẹn nhắc lại.
+- KHÔNG đạt trên máy ảo: bấm "Mở app" trên chuông không có tác dụng, chuông vẫn reo. Log: `LNPerformActionErrorCodeActionNotFound`, kèm "Unable to get teamId". Nút "Hoãn" có từ trước hỏng y hệt, Debug và Release như nhau, nên nhiều khả năng do bản máy ảo không có Team ID. TC-541 phải thử trên iPhone thật trước khi phát hành. Trượt để dừng rồi mở app thì vẫn uống được như thường.
+- Màn "Ai uống thuốc?" ở cỡ chữ lớn nhất: không bị cắt, cả hai nút bấm được.
+- Lỗi thấy khi thử, đã sửa: ô hỏi "In lịch của ai?" hiện trên đầu màn, xa nút bấm; câu hai dòng ở màn uống bị lệch trái khi chữ lớn nhất.
+- Chưa kiểm: nút trên chuông ở iPhone thật; file bị sửa tay trên app (mới kiểm bằng test lõi); hai máy thật cùng đồng bộ tên người.
+
+# GĐ8, đợt 8: sổ sức khoẻ của từng người, tên thuốc bị méo (01/01/2027)
+- 303 test lõi qua (thêm 8 test); Debug và Release build được; bản Release không có mã thử.
+- Soi lỗi độc lập phần đợt 7 ra 9 điểm. Đã sửa 7: huỷ ghi nhận ở cữ chung xoá luôn liều của người kia; mất mạng ngay sau khi gộp làm thuốc đã xoá sống lại; máy cập nhật app sau không biết tên người rồi xoá tên đó ở máy khác; gộp làm mở lại thuốc bác sĩ đã ngưng; hạn dùng vừa ghi bị bản cũ đè; nút "Đã uống" cũ ở lần reo cuối không hẹn nhắc lại; màn uống tự nhảy sang thuốc của người kia. Không sửa 2 điểm rất hẹp: Q-54, và "Bấm nhầm" khi chưa từng hoãn làm giờ nhắc lệch vài phút.
+- TC-549 với máy chủ chạy tại máy, chặn lượt đẩy ngay sau khi gộp: Metformin trưa 2 viên theo tài khoản, số viên 77 theo máy, Canxi D3 xoá lúc ngoại tuyến không về lại và trên server là bản đã xoá.
+- Máy ảo gd3fix-tmp: tôi uống Hapacol 11:38 đợi tới 17:38, Ba Lan uống Tylenol 14:28 đợi tới 20:28, không lẫn nhau. Huỷ riêng của Ba Lan ở cữ trưa: Metformin của tôi còn nguyên.
+- Gõ thật bằng bàn phím tiếng Việt iOS 26.5: "paracetamol" thành "pẩcetamol", "aspirin" thành "ápirin", "efferalgan" thành "eferalgan", "losartan" thành "loảtan". Dị ứng ghi "Pẩcetamol" vẫn cảnh báo với Tylenol.
+- TC-550 mới kiểm bằng test lõi. Chưa kiểm: các mục iPhone thật của đợt 7; máy cập nhật từ bản cũ rồi đọc lại tên người (mới đọc code).
+- Báo cáo 7 ngày của Ba Lan trên máy ảo: có 118/76 và Tylenol của Ba Lan, không có số đo nào của chủ máy.
+
+# GĐ8, đợt 9: trễ liều, tên người ở màn người thân (01/01/2027)
+- 315 test lõi qua (thêm 12 test); test máy chủ qua (56 test API, 2 test đơn vị); Debug và Release build được; bản Release không có mã thử.
+- Soi lỗi độc lập phần đợt 8 ra 10 điểm, đối chiếu mã thì đúng cả 10, đã sửa cả 10 (AC-169, AC-176..179, AC-184..186).
+- Máy ảo gd3fix-tmp, cữ trưa trễ 2 giờ 30: Metformin ngày 3 cữ có lời khuyên bỏ liều và không chọn sẵn; Canxi ngày 1 cữ chọn sẵn. Lúc đầu thẻ hai cột quá hẹp cho câu dài, đã đổi sang một cột. Cỡ chữ lớn nhất: phần đã xem không bị cắt.
+- TC-558: đổi "Ba Lan" thành "Bà Lan", chọn chuyển cả sổ: thuốc khi cần, lần uống và thẻ dị ứng đều theo tên mới, cảnh báo ghi tên mới. Khi thử thấy bàn phím che nút Lưu, đã ghim nút lên trên bàn phím (cả màn tạo nhóm).
+- Màn người thân: xem bằng dữ liệu mẫu trong một bản dựng riêng, mỗi cữ ghi đúng tên từng người. Máy chủ gửi tên người uống mà không lộ tên nhóm: kiểm bằng test API.
+- Chưa kiểm trên máy: TC-556 (nút màn hình khoá, cần iPhone thật), TC-559, TC-560, TC-562 (mới đọc code), đường đi trọn từ máy mẹ qua máy chủ tới màn người thân với tên người, bàn phím mở ở bảng đã ghim nút.
+- Cần bác sĩ hoặc dược sĩ duyệt quy tắc trễ liều (Q-55).
+
+## Kiểm nốt đợt 9 (tối 01/01/2027)
+- 320 test lõi, 56 test API và 2 test đơn vị của máy chủ qua; Debug và Release build được, Release không có mã thử.
+- Đạt trên máy ảo: TC-557, TC-558, TC-559, TC-560, TC-562, TC-563, TC-567, TC-568; nút lưu nằm trên bàn phím ở bảng đổi người và màn tạo nhóm; bấm dòng Trưa mở được màn uống; nút "Xem lời dặn".
+- Ca TC-560: trạng thái "người kia đã bỏ qua" được ghi thẳng vào kho thử, không bấm từ giao diện.
+- Người thân: app máy mẹ đẩy lên máy chủ chạy trên máy này, tài khoản thứ hai nhận lời mời bằng API, màn người thân ghi "Mẹ: Đã uống lúc 22:14" và "Ba Lan: Chưa ghi uống". Phản hồi không có tên nhóm hay sổ sức khoẻ. Dùng bản chép mở sẵn Plus; hai vai chạy lần lượt trên một máy ảo, đổi vai bằng cách sửa kho máy chủ thử.
+- Cỡ chữ lớn nhất: đã xem phần đầu Hôm nay, thẻ hết thuốc, dòng Sáng của bảng cữ, tab Sức khoẻ và thuốc khi cần. Lỗi tìm được: biểu tượng trong nút làm tên thuốc ngắt giữa từ, đã sửa.
+- Lỗi tự tìm khi thử, đã sửa: màn uống mở sẵn không tính lại lời khuyên (nặng); hộp "Bấm nhầm" không nói xoá thuốc nào; thẻ hết thuốc đẩy nút "Uống ngay" xuống dưới màn; mất mốc lịch sử thì đồng bộ lỗi mãi.
+- Soi lỗi độc lập: 7 điểm, đọc mã thấy đúng cả 7, đã sửa cả 7 (AC-182, AC-186, AC-188..190, thẻ cảnh báo trùng tên).
+- Chưa kiểm: TC-564 và TC-556 (nút màn hình khoá, cần iPhone thật); TC-561, TC-565, TC-566 mới kiểm bằng test lõi.
+- AC-101 (widget qua nửa đêm) đạt trên máy ảo, app không mở lại từ 22:25. Trước: Sáng "Đã uống lúc 08:05", Trưa "Mới uống một phần", Tối "Chưa uống". Ảnh lúc 00:00 và 00:43 ngày 02/01: cả ba cữ là "Cữ tới". Cữ sáng từ 3 lên 4 thuốc vì thứ Bảy là ngày uống Methotrexat.
+
+# GĐ8: tên DoseOnce, tiếng Anh và tiếng Việt (02/01/2027)
+- 324 test lõi, 56 test API và 3 test đơn vị của máy chủ qua; Debug và Release build được, Release không có mã thử. Lượt chạy test API đầu hỏng 52 ca vì MongoDB chưa kịp lên, đợi kho sẵn sàng rồi chạy lại thì qua hết.
+- Đạt trên máy ảo gd3fix-tmp: TC-569, TC-570, TC-572, TC-575, TC-576. TC-571 đạt bằng test lõi. TC-573: vùng Mỹ hiện 911 và 8:00 AM, vùng Việt Nam giữ 8:00; các vùng khác bằng test lõi.
+- Đã xem bằng tiếng Anh: Hôm nay, màn uống, Tủ thuốc, nhóm thuốc, chi tiết và sửa thuốc, thêm thuốc (nhập tay), Sức khoẻ, thuốc khi cần, thẻ khẩn cấp, Lịch sử, báo cáo PDF, Cài đặt, kiểm tra chuông, Người thân, gói Plus, hai cỡ widget, chuông thử.
+- Lỗi thấy khi xem, đã sửa: nút "Bỏ qua" thành "Skipped"; chuông đã hẹn giữ chữ cũ sau khi đổi ngôn ngữ; tên file gửi đi còn tiếng Việt; giữ nút cộng chỉ thêm một viên nên lọ 90 viên phải bấm 90 lần.
+- TC-574 mới kiểm bằng test đơn vị, chưa gửi email thật.
+- Chưa kiểm: màn đăng nhập tiếng Anh, chụp và đọc hộp thuốc tiếng Anh, nút trên màn hình khoá, giọng đọc tiếng Anh, tab và các màn khác ngoài Hôm nay ở cỡ chữ lớn nhất.
+- Cần người kiểm: câu y tế tiếng Anh (bác sĩ hoặc dược sĩ), nhãn hiệu "DoseOnce".
+- Giới hạn: cân nặng chỉ có kg; nhãn lọ kiểu "100 tablets" chưa đọc được; dữ liệu mẫu là tiếng Việt.
+- Đổi English rồi đổi lại Tiếng Việt: chuông cữ tối reo đúng 18:30, chữ "Cữ tối: đến giờ uống thuốc", màn uống tiếng Việt.

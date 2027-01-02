@@ -2,10 +2,12 @@ import Foundation
 import MedicineCore
 import Observation
 
-enum AppTab { case today, cabinet, history }
+enum AppTab { case today, cabinet, health, history }
 
 @Observable
 final class AppRouter {
+    /// Nút "Mở app" trên báo thức chạy ngoài cây view nên cần với tới được.
+    static let shared = AppRouter()
     /// Cữ đang mở màn Báo thức trong app.
     var presentedDose: DoseKey? {
         didSet {
