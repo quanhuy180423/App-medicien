@@ -157,6 +157,8 @@ struct DoseAlarmView: View {
                         if partial || (last && people.count > 1) {} else if last { service.skip(key, at: now) } else { service.snooze(key, from: now) }
                         close()
                     }
+                    // "Xong" của cữ uống thiếu và "Để sau" của cữ nhiều người đã không ghi gì.
+                    if router.openedFromWidget, !partial, !(last && people.count > 1) { LinkButton(title: tr("Đóng, chưa ghi gì"), action: close) }
                 } else {
                     LinkButton(title: tr("Xong"), action: close)
                 }

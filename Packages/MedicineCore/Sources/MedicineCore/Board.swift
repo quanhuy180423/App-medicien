@@ -49,6 +49,11 @@ extension Snapshot {
         return statuses.first(where: { $0.1 == .notYet })?.0
     }
 
+    /// Cữ mở thẳng màn uống khi chạm widget: cữ đang nêu bật và đã tới giờ, như nút "Uống ngay" ở Hôm nay.
+    public func doseToTake(now: Date) -> DoseKey? {
+        featured(now: now).flatMap { status(of: $0, now: now)?.isOpenish == true ? $0 : nil }
+    }
+
     /// Cữ có thuốc đầu tiên từ ngày `day`; dùng khi hôm nay không có cữ nào (thuốc uống theo thứ hay cách ngày).
     public func nextKey(from day: DayStamp, now: Date) -> DoseKey? {
         for offset in 0..<Self.maxAlarmDays {

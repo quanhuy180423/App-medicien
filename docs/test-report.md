@@ -777,6 +777,15 @@ Kiểm:
 - Máy ảo gd3fix-tmp (iOS 26.5): hai widget trên màn hình chính hiện đúng; ghi cữ sáng thì khối đổi từ xanh đậm "Chưa uống" sang "Trưa, Cữ tới 14:45" và hàng Sáng ghi "Đã uống lúc 12:54".
 - Chưa kiểm: iPhone thật; màn hình khoá (đổi cách viết code, giữ bố cục); chế độ nhuộm màu và StandBy do hệ thống vẽ; VoiceOver.
 
+# Widget: cỡ lớn, chạm mở màn uống, dòng màn hình khoá (PM, 31/12/2026)
+- 209 test lõi qua (thêm 2 test: chữ của dòng màn hình khoá, chỉ cữ tới giờ mới mở màn uống); Debug và Release build được.
+- App thử ngoài dự án: cỡ lớn vẽ 12 trạng thái ở khung iPhone nhỏ nhất (chữ thường và `xxxLarge`) và khung iPhone 17, không bị cắt chữ; cỡ nhỏ và vừa không đổi.
+- Máy ảo gd3fix-tmp (iOS 26.5): chạm widget khi cữ sáng chưa uống mở thẳng màn uống, cả khi app tắt hẳn (cỡ nhỏ) và chạy nền (cỡ vừa). "Đóng, chưa ghi gì" không ghi, hoãn hay bỏ qua. Mở bằng "Uống ngay" thì không có nút này. Ghi xong rồi chạm lại chỉ mở app. Ở cỡ chữ lớn nhất ba nút vẫn đủ chỗ, phần trên cuộn được.
+- Lỗi thấy khi thử, đã sửa: ở lần nhắc cuối, màn uống chỉ có "Đã uống" và "Bỏ qua cữ này", nên chạm nhầm widget là không có đường lui.
+- Cỡ lớn hiện đúng trong thư viện tiện ích của iOS. Đổi widget cỡ vừa đang có sang cỡ lớn trên màn hình chính thì hai lần đều không đổi, chưa rõ do máy ảo, do trang hết chỗ hay do widget.
+- Chưa kiểm: iPhone thật; cỡ lớn đặt trên màn hình chính; dòng cạnh ngày giờ trên màn hình khoá; VoiceOver.
+- Ghép với `main` (DoseOnce, tiếng Anh, nhiều người, 02/01/2027): 326 test lõi qua, Debug và Release build được. Máy ảo: cỡ nhỏ và vừa hiện đúng, vừa khung ở cả hai thứ tiếng; chạm widget khi cữ sáng chưa uống mở màn uống tiếng Anh, "Close without recording" không ghi gì. Chưa xem cỡ lớn bằng tiếng Anh.
+
 # GĐ8: Sổ sức khoẻ và lịch uống không phải mỗi ngày (31/12/2026)
 - 241 test lõi, 56 test API và 2 test đơn vị backend qua; Debug và Release build được; bản Release không chứa chuỗi của dữ liệu mẫu và đăng nhập thử. Máy ảo gd3fix-tmp (iOS 26.5).
 - Cài đè lên kho dữ liệu cũ: còn đủ 8 thuốc, 30 lần uống, 6 đợt, 15 bản ghi sức khoẻ.

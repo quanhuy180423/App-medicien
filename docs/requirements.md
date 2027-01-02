@@ -211,11 +211,11 @@ Người uống thuốc (mẹ) dùng app được ngay không cần tài khoản
 - [ ] AC-97 [SIM][GĐ4]: Khi xác nhận xoá mà mất mạng, backend dừng hoặc trả 5xx, thì hiện "Chưa xoá được tài khoản. Hãy kiểm tra kết nối rồi thử lại." và máy vẫn đăng nhập, không gì bị gỡ; khi phiên đã hết hạn hoặc server trả 401, thì hiện "Hãy đăng nhập lại rồi xoá tài khoản.".
 
 ### GĐ4: Widget
-- [ ] AC-98 [SIM][GĐ4]: Khi thêm widget, thì có cỡ nhỏ, vừa ở màn hình chính và widget màn hình khoá; cỡ nhỏ và màn hình khoá hiện đúng cữ mà tab Hôm nay đang nêu bật (tên cữ, số thuốc, trạng thái), cỡ vừa hiện thêm trạng thái từng cữ có thuốc trong ngày.
+- [ ] AC-98 [SIM][GĐ4]: Khi thêm widget, thì có cỡ nhỏ, vừa, lớn ở màn hình chính, widget màn hình khoá và một dòng cạnh ngày giờ ở màn hình khoá; cỡ nhỏ và màn hình khoá hiện đúng cữ mà tab Hôm nay đang nêu bật (tên cữ, số thuốc, trạng thái; dòng cạnh ngày giờ chỉ có tên cữ và trạng thái), cỡ vừa và lớn hiện thêm trạng thái từng cữ có thuốc trong ngày.
 - [ ] AC-99 [SIM][GĐ4]: Khi cữ ở các trạng thái khác nhau, thì widget ghi tương ứng "Cữ tới HH:mm" (chưa tới giờ), "Chưa uống" (tới giờ hoặc quá giờ, chưa ghi), "Đã uống lúc HH:mm", "Hoãn đến HH:mm", "Đã bỏ qua", "Mới uống một phần" (không bao giờ ghi "Đã uống" khi còn thuốc chưa ghi; còn thuốc chưa ghi mà đã có thuốc uống thì luôn ghi "Mới uống một phần", kể cả khi cữ đang hoãn hoặc có thuốc đã bỏ qua), và thêm "Có thể uống trùng, mở app" khi cữ hôm nay có bản ghi trùng (AC-36).
 - [ ] AC-100 [SIM][GĐ4]: Khi ghi hoặc hoàn tác liều trong app, bấm "Đã uống"/"Hoãn" trên báo thức (không mở app), hoặc đồng bộ kéo về thay đổi, thì widget đổi đúng trạng thái trong vòng 10 giây.
 - [ ] AC-101 [SIM][GĐ4]: Khi giờ cữ tới hoặc qua nửa đêm mà không mở app, thì widget tự đổi sang trạng thái mới và sang ngày mới (không còn "Đã uống" của hôm qua cho cữ hôm nay).
-- [ ] AC-102 [SIM][GĐ4]: Khi chạm vào bất kỳ chỗ nào trên widget, thì chỉ mở app; không widget nào có nút ghi liều.
+- [ ] AC-102 [SIM][GĐ4]: Khi chạm vào bất kỳ chỗ nào trên widget, thì mở app; đang có cữ chưa uống, đang hoãn hoặc uống một phần thì mở thẳng màn uống của cữ đó, có nút đóng mà không ghi gì; không widget nào có nút ghi liều.
 - [ ] AC-103 [SIM][GĐ4]: Khi xem widget ở màn hình khoá hoặc màn hình chính, thì không có tên hay ảnh thuốc, chỉ số thuốc.
 - [ ] AC-104 [SIM][GĐ4]: Khi không có thuốc nào đang dùng, thì widget ghi "Chưa có thuốc"; khi widget không đọc được dữ liệu, thì ghi "Mở app để xem" (không ghi "Chưa uống").
 

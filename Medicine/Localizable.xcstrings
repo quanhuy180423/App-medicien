@@ -14167,6 +14167,22 @@
         }
       }
     },
+    "Đóng, chưa ghi gì": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close without recording"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đóng, chưa ghi gì"
+          }
+        }
+      }
+    },
     "Đúng cữ: %lld/%lld (%lld%%)": {
       "localizations": {
         "en": {
