@@ -87,17 +87,20 @@ final class Medication {
     var startDate: Date
     /// nil ứng với `Spacing.off`.
     var spacingMinHours: Double?
+    /// Lời dặn hiện lúc uống: "Sau ăn", "Trước ăn 30 phút"...
+    var note: String?
     var prescription: Prescription?
     var course: Course?
 
     init(name: String? = nil, photo: Data? = nil, slotDoses: [Slot: Int], totalPills: Int,
-         startDate: Date, spacingMinHours: Double? = 4, rule: DayRule? = nil) {
+         startDate: Date, spacingMinHours: Double? = 4, rule: DayRule? = nil, note: String? = nil) {
         self.name = name
         self.photo = photo
         self.slotDoses = DayRule.schedule(slotDoses, rule)
         self.totalPills = totalPills
         self.startDate = startDate
         self.spacingMinHours = spacingMinHours
+        self.note = note
     }
 
     var pastDoses: [PastDoses] {

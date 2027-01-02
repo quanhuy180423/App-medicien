@@ -25,6 +25,25 @@ struct StepSquare: View {
     }
 }
 
+/// Ô "Lời dặn" của thuốc, dùng khi thêm và khi sửa.
+struct NoteField: View {
+    @Binding var note: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Lời dặn").font(.title3).foregroundStyle(Color.ink2)
+            TextField("Ví dụ: Sau ăn", text: $note)
+                .font(.title2.weight(.semibold)).padding(16).frame(minHeight: 60)
+                .background(Color.field, in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    static func stored(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
 /// Chọn cữ uống và số viên mỗi cữ (1…6). Cữ vắng trong `doses` là không uống.
 struct SlotDosePicker: View {
     @Binding var doses: [Slot: Int]

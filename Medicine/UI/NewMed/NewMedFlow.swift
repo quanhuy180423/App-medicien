@@ -23,6 +23,7 @@ struct NewMedFlow: View {
         let summary = perDay == 0 ? tr("Chưa chọn cữ nào.")
             : draft.rule == nil ? tr("Mỗi ngày \(perDay) viên. \(draft.count) viên đủ khoảng \(draft.count / perDay) ngày.")
             : tr("Mỗi ngày có uống thuốc là \(perDay) viên. \(draft.count) viên đủ khoảng \(draft.count / perDay) ngày uống.")
+        let choosing = (draft.spare ?? 0) > 0
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Bước 2 trên 2").font(.title3).foregroundStyle(Color.ink2)
@@ -33,6 +34,7 @@ struct NewMedFlow: View {
                         Text("Có \(draft.count) viên").font(.title3).foregroundStyle(Color.ink2)
                     }
                 }
+                ForEach(draft.spoken?.warnings ?? [], id: \.self) { WarningLine(text: $0) }
                 MedicineWarnings(name: draft.name, person: course.group?.person)
                 Text("Uống ngày nào?").font(.title2.weight(.bold))
                 Card { DayRulePicker(rule: $draft.rule) }
@@ -43,7 +45,17 @@ struct NewMedFlow: View {
                     Text("Lần uống đầu: \(weekdayDayText(first.day, calendar: .current)) · \(first.slot.title)").font(.title3.weight(.semibold))
                     if let missed = missedToday(first) { Text(missed).font(.title3).foregroundStyle(Color.ink2) }
                 }
-                BigButton(title: tr("Lưu thuốc"), action: save).disabled(perDay == 0 || draft.rule?.isValid == false || saved)
+                if let days = draft.spoken?.days, let spare = draft.spare {
+                    if spare < 0 {
+                        WarningLine(text: tr("Bạn nói uống \(days) ngày, cần \(draft.count - spare) viên. Còn thiếu \(-spare) viên."))
+                    } else if spare > 0 {
+                        Text("Bạn nói uống \(days) ngày, chỉ cần \(draft.count - spare) viên. Nhắc đến khi nào?").font(.title2.weight(.bold))
+                        CapsuleChoice(options: [(tr("Đủ \(days) ngày"), Optional(true)), (tr("Hết thuốc"), Optional(false))], selection: $draft.onlySpokenDays)
+                    }
+                }
+                NoteField(note: $draft.note)
+                BigButton(title: tr("Lưu thuốc"), action: save)
+                    .disabled(perDay == 0 || draft.rule?.isValid == false || saved || (choosing && draft.onlySpokenDays == nil))
             }
             .padding(16)
         }
@@ -84,7 +96,8 @@ struct NewMedFlow: View {
         saved = true
         let service = DoseService(context: modelContext)
         let med = Medication(name: trimmedName.isEmpty ? nil : trimmedName, photo: draft.photo,
-                             slotDoses: draft.doses, totalPills: draft.count, startDate: .now, spacingMinHours: 4, rule: draft.rule)
+                             slotDoses: draft.doses, totalPills: draft.pillsToTake, startDate: .now, spacingMinHours: 4, rule: draft.rule,
+                             note: NoteField.stored(draft.note))
         service.addMedication(med, to: course)
         dismiss()
     }

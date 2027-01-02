@@ -2242,6 +2242,22 @@
         }
       }
     },
+    "App hiểu là": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the app understood"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App hiểu là"
+          }
+        }
+      }
+    },
     "App không nhắc lịch hẹn được cho tới khi bạn bật thông báo.": {
       "localizations": {
         "en": {
@@ -2254,6 +2270,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "App không nhắc lịch hẹn được cho tới khi bạn bật thông báo."
+          }
+        }
+      }
+    },
+    "App nghe được (chạm vào để sửa)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the app heard (tap to edit)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App nghe được (chạm vào để sửa)"
           }
         }
       }
@@ -2500,6 +2532,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bạn gỡ liên kết được bất cứ lúc nào."
+          }
+        }
+      }
+    },
+    "Bạn nói uống %lld ngày, chỉ cần %lld viên. Nhắc đến khi nào?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You said %#@n1@, which needs only %#@n2@. Remind until when?"
+          },
+          "substitutions": {
+            "n1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg day"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg days"
+                    }
+                  }
+                }
+              }
+            },
+            "n2": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg pill"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg pills"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn nói uống %lld ngày, chỉ cần %lld viên. Nhắc đến khi nào?"
+          }
+        }
+      }
+    },
+    "Bạn nói uống %lld ngày, cần %lld viên. Còn thiếu %lld viên.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You said %#@n1@, which needs %#@n2@. You are %#@n3@ short."
+          },
+          "substitutions": {
+            "n1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg day"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg days"
+                    }
+                  }
+                }
+              }
+            },
+            "n2": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg pill"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg pills"
+                    }
+                  }
+                }
+              }
+            },
+            "n3": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg pill"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg pills"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn nói uống %lld ngày, cần %lld viên. Còn thiếu %lld viên."
           }
         }
       }
@@ -3556,6 +3724,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chưa mở được file. Hãy thử lại."
+          }
+        }
+      }
+    },
+    "Chưa rõ uống cữ nào. Bạn sẽ tự chọn ở bước 2.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The dose times are not clear. You will choose them in step 2."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa rõ uống cữ nào. Bạn sẽ tự chọn ở bước 2."
           }
         }
       }
@@ -4942,6 +5126,22 @@
         }
       }
     },
+    "Cữ %@ uống mỗi lần mấy viên?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How many pills each time for the %@ dose?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cữ %@ uống mỗi lần mấy viên?"
+          }
+        }
+      }
+    },
     "Cữ %@ đã uống xong.": {
       "localizations": {
         "en": {
@@ -5736,6 +5936,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gói tự gia hạn đến khi bạn huỷ."
+          }
+        }
+      }
+    },
+    "Gõ cách uống": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type how to take it"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gõ cách uống"
           }
         }
       }
@@ -7702,6 +7918,22 @@
         }
       }
     },
+    "Lời dặn": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instructions"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lời dặn"
+          }
+        }
+      }
+    },
     "Mua %lld viên": {
       "localizations": {
         "en": {
@@ -9358,6 +9590,54 @@
         }
       }
     },
+    "Nói cách uống": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say how to take it"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nói cách uống"
+          }
+        }
+      }
+    },
+    "Nói một loại thuốc, uống cữ nào, mỗi lần mấy viên": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say one medicine, when to take it and how many pills each time"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nói một loại thuốc, uống cữ nào, mỗi lần mấy viên"
+          }
+        }
+      }
+    },
+    "Nói tên thuốc, cữ uống và số ngày, app điền giúp.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say the medicine name, dose times and number of days. The app fills them in."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nói tên thuốc, cữ uống và số ngày, app điền giúp."
+          }
+        }
+      }
+    },
     "Năm sinh": {
       "localizations": {
         "en": {
@@ -10122,6 +10402,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Thuốc gói 7 viên"
+          }
+        }
+      }
+    },
+    "Thuốc ho, sáng 1 viên...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cough medicine, 1 pill in the morning..."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thuốc ho, sáng 1 viên..."
           }
         }
       }
@@ -12102,6 +12398,22 @@
         }
       }
     },
+    "Ví dụ: Sau ăn": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For example: After food"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ví dụ: Sau ăn"
+          }
+        }
+      }
+    },
     "Ví dụ: Thuốc cảm": {
       "localizations": {
         "en": {
@@ -12210,6 +12522,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ví dụ: Ông, Bà"
+          }
+        }
+      }
+    },
+    "Ví dụ: “Thuốc ho uống 3 ngày, sáng 1 viên, tối 1 viên, sau ăn”.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For example: “Cough medicine for 3 days, 1 pill in the morning, 1 pill in the evening, after food”."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ví dụ: “Thuốc ho uống 3 ngày, sáng 1 viên, tối 1 viên, sau ăn”."
           }
         }
       }
@@ -13225,6 +13553,22 @@
         }
       }
     },
+    "Đang nghe...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening..."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang nghe..."
+          }
+        }
+      }
+    },
     "Đang tạm ngưng, app không nhắc thuốc này. Uống lại từ ngày %@.": {
       "localizations": {
         "en": {
@@ -13541,6 +13885,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đã chọn"
+          }
+        }
+      }
+    },
+    "Đã ghi cách uống": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instructions recorded"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã ghi cách uống"
           }
         }
       }
@@ -14595,6 +14955,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đợt bắt đầu "
+          }
+        }
+      }
+    },
+    "Đủ %lld ngày": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "For %lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "For %lld days"
+                }
+              }
+            }
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đủ %lld ngày"
           }
         }
       }

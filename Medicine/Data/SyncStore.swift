@@ -37,6 +37,9 @@ struct MedicationData: Codable {
     var totalPills: Int
     var startDate: Date
     var spacingMinHours: Double?
+    /// Rỗng là không có lời dặn; vắng ở bản app cũ, khi kéo về thì giữ lời dặn đang có trên máy.
+    /// ponytail: bản app chưa biết trường này mà đã phát hành thì máy cập nhật sau phải đọc lại như `knowsPeople`.
+    var note: String?
 }
 
 struct IntakeData: Codable {
@@ -109,7 +112,7 @@ struct LocalRecords {
                                                               PastDoses(until: $0.until, slotDoses: $0.slotDoses.mapValues { max($0, 0) })
                                                           },
                                                           totalPills: max(m.totalPills, 0), startDate: m.startDate,
-                                                          spacingMinHours: m.spacingMinHours))
+                                                          spacingMinHours: m.spacingMinHours, note: m.note ?? ""))
         case let r as IntakeRecord:
             return try JSONValue(encoding: IntakeData(medID: r.medID, dayID: r.dayID, slotRaw: r.slotRaw, takenAt: r.takenAt, pills: max(r.pills, 0),
                                                       medName: r.medName))
@@ -267,6 +270,7 @@ enum SyncStore {
             m.totalPills = d.totalPills
             m.startDate = d.startDate
             m.spacingMinHours = d.spacingMinHours
+            if let note = d.note { m.note = note.isEmpty ? nil : note }
             return m
         case .intakeRecord:
             // Chỉ thêm (Sync.action không bao giờ trả update cho loại này).

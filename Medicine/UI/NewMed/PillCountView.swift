@@ -15,12 +15,39 @@ struct NewMedDraft {
     var doses: [Slot: Int] = [:]
     /// nil = mỗi ngày.
     var rule: DayRule?
+    var note = ""
+    /// Câu đã nói, để bước 2 so số ngày với số viên và nhắc lại điều chưa rõ.
+    var spoken: SpokenMed?
+    /// Thuốc nhiều hơn số ngày đã nói: true là chỉ nhắc đủ số ngày, false là uống hết. nil khi chưa chọn.
+    var onlySpokenDays: Bool?
 
     var count: Int { PillStrip.total(strips, packOf7: packOf7) }
     /// JPEG đã thu nhỏ. Khi lưu chỉ giữ ảnh đầu tiên; các vỉ sau chỉ góp vào số viên.
     var photo: Data? { strips.first?.photo }
     /// Đếm chưa xong thì tổng còn thiếu, chưa được đi tiếp.
     var ready: Bool { count > 0 && !strips.contains(where: \.detecting) }
+
+    /// Số viên dư (âm là thiếu) so với số ngày đã nói; nil khi không nói số ngày hoặc chưa chọn cữ.
+    /// ponytail: lịch cách ngày hay theo thứ thì không so, vì "10 ngày" không rõ là 10 ngày lịch hay 10 ngày uống.
+    var spare: Int? {
+        guard let days = spoken?.days, rule == nil, !doses.isEmpty else { return nil }
+        return count - SpokenMed.pillsNeeded(days: days, doses: doses)
+    }
+
+    /// ponytail: "chỉ nhắc đủ số ngày" là lưu đúng số viên cần, nên viên dư không nằm trong Tủ thuốc và thuốc gần hết ngày
+    /// vẫn báo "sắp hết". Cần tách hai số thì thêm trường riêng cho số ngày.
+    var pillsToTake: Int {
+        if let spare, spare > 0, onlySpokenDays == true { count - spare } else { count }
+    }
+
+    /// Lời nói mới thay hẳn cữ và lời dặn cũ; tên thì chỉ thay khi nghe được.
+    mutating func apply(_ spoken: SpokenMed) {
+        self.spoken = spoken
+        name = spoken.name ?? name
+        doses = spoken.doses
+        note = spoken.note ?? ""
+        onlySpokenDays = nil
+    }
 
     /// "Chụp lại": bỏ ảnh và số viên; quay về màn chọn nguồn ảnh.
     mutating func reset() {
@@ -56,6 +83,7 @@ struct PillCountView: View {
     @State private var pickedItem: PhotosPickerItem?
     @State private var addItem: PhotosPickerItem?
     @State private var showCamera = false
+    @State private var speaking = false
     @State private var addingMore = false
     @State private var loadFailed = false
 
@@ -91,6 +119,7 @@ struct PillCountView: View {
             }
             .ignoresSafeArea()
         }
+        .sheet(isPresented: $speaking) { SpokenMedView { draft.apply($0) } }
         .onChange(of: pickedItem) { _, item in load(item) }
         .onChange(of: addItem) { _, item in load(item) }
         .alert("Không mở được ảnh này", isPresented: $loadFailed) { Button("Đóng", role: .cancel) {} }
@@ -100,6 +129,8 @@ struct PillCountView: View {
 
     private var chooser: some View {
         VStack(alignment: .leading, spacing: 14) {
+            // `SpokenMed` chỉ hiểu câu tiếng Việt: hiểu sai câu tiếng Anh là sai liều.
+            if mode == .new, !AppLanguage.isEnglish { speech }
             Text("Chụp vỉ thuốc để dễ nhận ra thuốc nhé").font(.title2.weight(.semibold))
             Text("Hộp còn nguyên thì chụp mặt hộp có ghi số viên, ví dụ “Hộp 3 vỉ x 10 viên”.")
                 .font(.title3).foregroundStyle(Color.ink2)
@@ -112,6 +143,23 @@ struct PillCountView: View {
             }
             Button { draft.strips = [PillStrip()] } label: { ChoiceLabel(title: tr("Không chụp, nhập tay"), primary: false) }
                 .buttonStyle(.plain)
+        }
+    }
+
+    /// Nói cách uống trước rồi chụp; không bắt buộc.
+    @ViewBuilder private var speech: some View {
+        if let spoken = draft.spoken {
+            Card {
+                Label("Đã ghi cách uống", systemImage: "checkmark.circle").font(.title3.weight(.bold)).foregroundStyle(Color.okGreen)
+                Text([spoken.name, spoken.doses.isEmpty ? nil : spoken.doses.sorted { $0.key < $1.key }
+                    .map { "\($0.key.title.lowercased()) \($0.value) viên" }.joined(separator: ", "),
+                      spoken.days.map { "\($0) ngày" }, spoken.note?.lowercased()].compactMap(\.self).joined(separator: ", "))
+                    .font(.title2.weight(.semibold))
+                LinkButton(title: "Nói lại") { speaking = true }
+            }
+        } else {
+            SecondaryButton(title: "Nói cách uống", color: .accent, icon: "mic.fill") { speaking = true }
+            Text("Nói tên thuốc, cữ uống và số ngày, app điền giúp.").font(.title3).foregroundStyle(Color.ink2).padding(.bottom, 8)
         }
     }
 

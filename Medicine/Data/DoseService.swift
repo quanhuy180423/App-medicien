@@ -347,7 +347,7 @@ final class DoseService {
             let med = Medication(name: old.name, photo: old.photo,
                                  slotDoses: old.rule == nil && perDay != nil ? Dictionary(uniqueKeysWithValues: slots.map { ($0, perDose) }) : plan.doses,
                                  totalPills: Self.reusePills(old, doses: doses, slots: slots, keep: perDay == nil, now: now, times: times),
-                                 startDate: now, spacingMinHours: old.spacingMinHours, rule: old.rule)
+                                 startDate: now, spacingMinHours: old.spacingMinHours, rule: old.rule, note: old.note)
             context.insert(med)
             med.course = course
             med.prescription = group
