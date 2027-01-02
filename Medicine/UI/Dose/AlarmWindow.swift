@@ -49,7 +49,7 @@ struct AlarmWindowAnchor: UIViewRepresentable {
             let content = AnyView(DoseAlarmView(key: key).id(key)
                 .environment(router)
                 .modelContainer(AppModel.container)
-                .environment(\.locale, Locale(identifier: "vi_VN"))
+                .environment(\.locale, AppLanguage.locale)
                 .tint(.accent)
                 .foregroundStyle(Color.ink)
                 .preferredColorScheme(.light))

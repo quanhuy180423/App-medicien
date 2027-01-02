@@ -1,0 +1,91 @@
+{
+  "sourceLanguage": "vi",
+  "strings": {
+    "NSAlarmKitUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So the alarm rings at medicine time, even when the phone is on silent."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để chuông reo đúng giờ uống thuốc, kể cả khi máy để im lặng."
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To photograph pill strips and boxes and count the pills."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để chụp vỉ thuốc, vỏ hộp và đếm số viên."
+          }
+        }
+      }
+    },
+    "NSHealthShareUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To bring blood pressure, blood sugar and weight from your monitor into the health log without typing."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để lấy huyết áp, đường huyết và cân nặng từ máy đo vào sổ sức khoẻ, khỏi gõ tay."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To hear you say how to take the medicine. What you say is not saved."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để nghe bạn nói cách uống thuốc. Lời nói không được lưu lại."
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech is recognized on this phone only and is not sent anywhere. Used to record how to take the medicine."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App này chỉ nhận giọng ngay trên máy, không gửi lời nói đi đâu. Dùng để ghi cách uống thuốc."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

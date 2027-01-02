@@ -12,6 +12,8 @@
 	<string>Để nghe bạn nói cách uống thuốc. Lời nói không được lưu lại.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>App này chỉ nhận giọng ngay trên máy, không gửi lời nói đi đâu. Dùng để ghi cách uống thuốc.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Để lấy huyết áp, đường huyết và cân nặng từ máy đo vào sổ sức khoẻ, khỏi gõ tay.</string>
 	<key>PrivacyURL</key>
 	<string>$(PRIVACY_URL)</string>
 	<key>TermsURL</key>

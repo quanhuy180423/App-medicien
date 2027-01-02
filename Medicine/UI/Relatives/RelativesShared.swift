@@ -21,7 +21,7 @@ struct RelativesLoginPrompt: View {
         let bound = account.record.identity
         VStack(spacing: 16) {
             Text(text).font(.title3).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-            BigButton(title: bound == nil ? "Đăng nhập" : "Đăng nhập lại") {
+            BigButton(title: bound == nil ? tr("Đăng nhập") : tr("Đăng nhập lại")) {
                 login = EmailLogin(prefill: bound?.provider == .email ? bound?.id : nil)
             }
         }
@@ -37,7 +37,7 @@ struct RelativesLoginPrompt: View {
 }
 
 struct LoadingLine: View {
-    var text = "Đang tải..."
+    var text = tr("Đang tải...")
 
     var body: some View {
         Label { Text(text) } icon: { ProgressView() }
@@ -56,7 +56,7 @@ struct WarningLine: View {
     }
 }
 
-let relativesLoadFailed = "Chưa tải được. Hãy kiểm tra kết nối rồi thử lại."
+let relativesLoadFailed = tr("Chưa tải được. Hãy kiểm tra kết nối rồi thử lại.")
 
 extension View {
     /// Nút quay lại có chữ (nút mặc định của iOS 26 chỉ có biểu tượng).

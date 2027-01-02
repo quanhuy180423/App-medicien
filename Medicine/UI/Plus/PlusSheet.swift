@@ -26,8 +26,8 @@ struct PlusSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Medicine Plus").font(.largeTitle.weight(.bold)).padding(.top, 24).accessibilityAddTraits(.isHeader)
-                LinkButton(title: "Đóng") { dismiss() }
+                Text("Gói Plus").font(.largeTitle.weight(.bold)).padding(.top, 24).accessibilityAddTraits(.isHeader)
+                LinkButton(title: tr("Đóng")) { dismiss() }
                 VStack(alignment: .leading, spacing: 12) {
                     Label("Theo dõi thuốc của người thân", systemImage: "person.2.fill")
                     Label("Báo cáo cho bác sĩ 90 ngày", systemImage: "doc.text")
@@ -39,10 +39,10 @@ struct PlusSheet: View {
                 if let message, !(message == .pending && store.isPlus) { line(message) }
                 Text("Gói tự gia hạn đến khi bạn huỷ.").font(.title3)
                 VStack(spacing: 4) {
-                    LinkButton(title: "Khôi phục giao dịch mua") { Task { await restore() } }.disabled(busy)
-                    LinkButton(title: "Quản lý gói") { managing = true }
-                    LinkButton(title: "Điều khoản") { openPage("TermsURL") }
-                    LinkButton(title: "Quyền riêng tư") { openPage("PrivacyURL") }
+                    LinkButton(title: tr("Khôi phục giao dịch mua")) { Task { await restore() } }.disabled(busy)
+                    LinkButton(title: tr("Quản lý gói")) { managing = true }
+                    LinkButton(title: tr("Điều khoản")) { openPage("TermsURL") }
+                    LinkButton(title: tr("Quyền riêng tư")) { openPage("PrivacyURL") }
                 }
             }
             .padding(.horizontal, 16)
@@ -55,21 +55,21 @@ struct PlusSheet: View {
         .task(id: attempt) { await loadProducts() }
         .onChange(of: store.isPlus) { _, isPlus in
             guard isPlus else { return }
-            AccessibilityNotification.Announcement("Bạn đang dùng Medicine Plus.").post()
+            AccessibilityNotification.Announcement(tr("Bạn đang dùng gói Plus.")).post()
             if closeWhenBought { dismiss() }
         }
     }
 
     @ViewBuilder private var offer: some View {
         if store.isPlus {
-            Label("Bạn đang dùng Medicine Plus.", systemImage: "checkmark.circle")
+            Label("Bạn đang dùng gói Plus.", systemImage: "checkmark.circle")
                 .font(.title2.weight(.bold)).foregroundStyle(Color.okGreen)
         } else {
             switch load {
-            case .loading: LoadingLine(text: "Đang tải gói...")
+            case .loading: LoadingLine(text: tr("Đang tải gói..."))
             case .failed:
-                WarningLine(text: "Chưa tải được gói. Hãy thử lại.")
-                LinkButton(title: "Thử lại") {
+                WarningLine(text: tr("Chưa tải được gói. Hãy thử lại."))
+                LinkButton(title: tr("Thử lại")) {
                     load = .loading
                     attempt += 1
                 }
@@ -83,8 +83,8 @@ struct PlusSheet: View {
     @ViewBuilder private func planButton(_ product: Product, trial: String?) -> some View {
         if let period = product.subscription?.subscriptionPeriod {
             let cycle = Plus.cycle(period.value, period.plusUnit)
-            let lines = ["Mua gói \(cycle): \(product.displayPrice) mỗi \(cycle)"]
-                + (trial.map { [$0, "sau đó \(product.displayPrice) mỗi \(cycle)"] } ?? [])
+            let lines = [tr("Mua gói \(cycle): \(product.displayPrice) mỗi \(cycle)")]
+                + (trial.map { [$0, tr("sau đó \(product.displayPrice) mỗi \(cycle)")] } ?? [])
             SecondaryButton(title: lines.joined(separator: "\n")) { Task { await buy(product) } }
                 .disabled(busy)
                 .opacity(busy ? 0.4 : 1)
@@ -106,16 +106,16 @@ struct PlusSheet: View {
     private func show(_ new: Message) {
         message = new
         let spoken = switch new {
-        case .pending: "Đang chờ phê duyệt"
-        case .nothingToRestore: "Không tìm thấy giao dịch để khôi phục."
-        case .noPage: "Trang này chưa sẵn sàng."
+        case .pending: tr("Đang chờ phê duyệt")
+        case .nothingToRestore: tr("Không tìm thấy giao dịch để khôi phục.")
+        case .noPage: tr("Trang này chưa sẵn sàng.")
         }
         AccessibilityNotification.Announcement(spoken).post()
     }
 
     private func fail() {
         load = .failed
-        AccessibilityNotification.Announcement("Chưa tải được gói. Hãy thử lại.").post()
+        AccessibilityNotification.Announcement(tr("Chưa tải được gói. Hãy thử lại.")).post()
     }
 
     private func loadProducts() async {

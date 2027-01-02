@@ -5,9 +5,9 @@ public enum Slot: String, CaseIterable, Codable, Sendable, Comparable {
 
     public var title: String {
         switch self {
-        case .sang: "Sáng"
-        case .trua: "Trưa"
-        case .toi: "Tối"
+        case .sang: tr("Sáng")
+        case .trua: tr("Trưa")
+        case .toi: tr("Tối")
         }
     }
 
@@ -26,7 +26,7 @@ public struct TimeOfDay: Hashable, Codable, Sendable {
     }
 
     /// Dạng "8:05", "18:30".
-    public var text: String { "\(hour):" + (minute < 10 ? "0\(minute)" : "\(minute)") }
+    public var text: String { clockText(hour, minute, padded: false) }
 }
 
 public struct SlotTimes: Hashable, Codable, Sendable {
@@ -47,6 +47,7 @@ public struct SlotTimes: Hashable, Codable, Sendable {
 
     /// Sáng < Trưa < Tối. Sai thứ tự thì giờ Tối (hạn của Sáng, Trưa) đến trước và làm im các cữ kia.
     public var isOrdered: Bool {
+        guard Slot.allCases.allSatisfy({ (0...23).contains(self[$0].hour) && (0...59).contains(self[$0].minute) }) else { return false }
         let m = Slot.allCases.map { self[$0].hour * 60 + self[$0].minute }
         return m[0] < m[1] && m[1] < m[2]
     }
@@ -60,17 +61,27 @@ public struct SlotTimes: Hashable, Codable, Sendable {
     }
 }
 
+extension Calendar {
+    /// `DayStamp` luôn là năm dương lịch: máy đặt lịch Phật giáo (năm 2569) thì thứ trong tuần và mã ngày đồng bộ mới không sai.
+    var gregorian: Calendar {
+        guard identifier != .gregorian else { return self }
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = timeZone
+        return c
+    }
+}
+
 public struct DayStamp: Hashable, Comparable, Codable, Sendable {
     public var year: Int
     public var month: Int
     public var day: Int
 
     public init(_ date: Date, calendar: Calendar) {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        let c = calendar.gregorian.dateComponents([.year, .month, .day], from: date)
         self.init(year: c.year!, month: c.month!, day: c.day!)
     }
 
-    private init(year: Int, month: Int, day: Int) {
+    init(year: Int, month: Int, day: Int) {
         self.year = year
         self.month = month
         self.day = day
@@ -95,7 +106,7 @@ public struct DayStamp: Hashable, Comparable, Codable, Sendable {
     }
 
     public func date(at time: TimeOfDay, calendar: Calendar) -> Date {
-        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: time.hour, minute: time.minute))!
+        calendar.gregorian.date(from: DateComponents(year: year, month: month, day: day, hour: time.hour, minute: time.minute))!
     }
 
     public func adding(days: Int, calendar: Calendar) -> DayStamp {

@@ -30,6 +30,9 @@ public struct TextLine: Equatable, Sendable {
     }
 }
 
+/// "3 vỉ"; tên đồ đựng tiếng Anh ("strip", "bottle") đều chỉ thêm "s".
+public func counted(_ n: Int, _ unit: String) -> String { "\(n) \(unit)\(AppLanguage.isEnglish && n != 1 ? "s" : "")" }
+
 /// Quy cách ghi trên vỏ hộp ("Hộp 3 vỉ x 10 viên"), lấy từ chữ đọc được trên ảnh.
 public struct PackLabel: Equatable, Sendable {
     /// Cách gọi khi hỏi "Có mấy … giống vậy?": hộp, chai hoặc lọ.
@@ -53,26 +56,26 @@ public struct PackLabel: Equatable, Sendable {
         var found: [PackLabel] = []
         func add(_ container: String, outer: Substring?, _ outerUnit: String, strips: Substring?, perStrip: Substring) {
             let o = outer.flatMap { Int($0) } ?? 1, s = strips.flatMap { Int($0) } ?? 1, p = Int(perStrip) ?? 0
-            let parts = [outer == nil ? nil : "\(o) \(outerUnit)", strips == nil ? nil : "\(s) vỉ", "\(p) viên"]
+            let parts = [outer == nil ? nil : counted(o, outerUnit), strips == nil ? nil : tr("\(s) vỉ"), tr("\(p) viên")]
             found.append(PackLabel(container: container, summary: parts.compactMap(\.self).joined(separator: " x "), pills: o * s * p))
         }
 
         // "3 vỉ x 10 viên", "2 túi x 5 vỉ x 10 viên", "3 vỉ, mỗi vỉ 10 viên", "3 blisters x 10 tablets"
         for m in text.matches(of: /(?:(?:^|[^\d.,])(\d{1,3})\s*tui\s*[x×*]\s*|^|[^\d.,])(\d{1,3})\s*(?:vi|blisters?|strips?)\s*(?:[x×*]|,?\s*moi\s+vi)\s*(\d{1,3})\s*(?:film[- ]coated\s+)?(?:vien|tablets?|capsules?|caplets?)/) {
-            add("hộp", outer: m.1, "túi", strips: m.2, perStrip: m.3)
+            add(tr("hộp"), outer: m.1, tr("túi"), strips: m.2, perStrip: m.3)
         }
         // "10 viên x 3 vỉ", "10 viên/vỉ x 3 vỉ"
         for m in text.matches(of: /(?:^|[^\d.,])(\d{1,3})\s*vien\s*(?:\/\s*vi\s*)?[x×*]\s*(\d{1,3})\s*vi\b/) {
-            add("hộp", outer: nil, "", strips: m.2, perStrip: m.1)
+            add(tr("hộp"), outer: nil, "", strips: m.2, perStrip: m.1)
         }
         // "Hộp 30 viên"
         for m in text.matches(of: /\bhop\s*[x×*:]?\s*(\d{1,3})\s*vien/) {
-            add("hộp", outer: nil, "", strips: nil, perStrip: m.1)
+            add(tr("hộp"), outer: nil, "", strips: nil, perStrip: m.1)
         }
         // "Chai 100 viên", "Hộp 1 lọ x 60 viên"
         for m in text.matches(of: /(?:(?:^|[^\d.,])(\d{1,3})\s*)?\b(chai|lo)\s*[x×*:]?\s*(\d{1,3})\s*vien/) {
-            let unit = m.2 == "lo" ? "lọ" : "chai"
-            add(m.1 == nil ? unit : "hộp", outer: m.1, unit, strips: nil, perStrip: m.3)
+            let unit = m.2 == "lo" ? tr("lọ") : tr("chai")
+            add(m.1 == nil ? unit : tr("hộp"), outer: m.1, unit, strips: nil, perStrip: m.3)
         }
         guard let first = found.first, found.allSatisfy({ $0.pills == first.pills }),
               (1...PillStrip.maxTotal).contains(first.pills) else { return nil }

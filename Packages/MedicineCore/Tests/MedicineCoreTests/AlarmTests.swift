@@ -169,10 +169,15 @@ private let ringing = ExistingAlarm(id: key(16, .sang).alarmID(.main, fireDate: 
     #expect(taken.alarmOccurrences(now: oct(16, 8, 2), horizonDays: 1).isEmpty)
 }
 
-/// Báo thức chỉ đặt trước 3 ngày: sau đó mỗi ngày còn thuốc có một lời nhắc mở app.
+/// Hết phần đã đặt báo thức thì mỗi ngày còn thuốc có một lời nhắc mở app.
 @Test func openAppRemindersFollowTheAlarmHorizon() {
     let C = med(start: 16, slots: [.trua, .toi], total: 100)
-    #expect(snap([C]).openAppReminders(now: oct(16, 7, 0), days: 2) == [oct(19, 12, 0), oct(20, 12, 0)])
+    // 2 cữ × 3 lần reo = 6 báo thức mỗi ngày: 45 báo thức phủ trọn 7 ngày, 16 tới 22.
+    #expect(snap([C]).openAppReminders(now: oct(16, 7, 0), days: 2) == [oct(23, 12, 0), oct(24, 12, 0)])
+    var full = snap([med(start: 16, slots: [.sang, .trua, .toi], total: 200)])
+    full.reminder = ReminderRule(interval: 600, maxRings: 5)
+    #expect(full.alarmOccurrences(now: oct(16, 7, 0)).count == 45)
+    #expect(full.openAppReminders(now: oct(16, 7, 0), days: 1) == [oct(19, 8, 0)])
     let few = med(start: 16, slots: [.trua], total: 0)
     #expect(snap([few]).openAppReminders(now: oct(16, 7, 0), days: 2).isEmpty)
 }

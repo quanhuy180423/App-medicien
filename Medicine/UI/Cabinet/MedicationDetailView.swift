@@ -10,6 +10,11 @@ struct MedicationDetailView: View {
     @Query private var records: [IntakeRecord]
     @State private var editing = false
     @State private var restocking = false
+    @State private var datingBox = false
+    @State private var pausing = false
+    @State private var resumedNote: String?
+    @State private var resumeFailed = false
+    @Query private var care: [CareRecord]
     @State private var confirmDelete = false
     /// Đã xoá: dựng view rỗng để không đọc model đã bị xoá trong lúc màn đóng lại.
     @State private var gone = false
@@ -50,6 +55,7 @@ struct MedicationDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 MedPhoto(data: med.photo, label: med.shownName).frame(height: 220)
                 Text(med.shownName).font(.largeTitle.weight(.bold))
+                if let person = med.person { Text(People.title(tr("Thuốc"), of: person)).font(.title2.weight(.bold)) }
                 Card {
                     Label("Còn \(left) viên", systemImage: left > 0 ? "checkmark.circle" : "exclamationmark.triangle.fill")
                         .font(.title2.weight(.bold)).foregroundStyle(left > 0 ? Color.okGreen : Color.lowInk)
@@ -65,8 +71,10 @@ struct MedicationDetailView: View {
                         }
                     }
                     Text(end.map { "Đủ đến ngày \(dayText($0))" } ?? "Đã hết thuốc").font(.title3).foregroundStyle(Color.ink2)
-                    BigButton(title: "Đã mua thêm") { restocking = true }
+                    BigButton(title: tr("Đã mua thêm")) { restocking = true }
                 }
+                expiryCard(covered: end, today: DayStamp(.now, calendar: snap.calendar))
+                if med.course?.isOpen == true { pauseCard(service) }
                 spacingCard
                 historyCard
                 Button { confirmDelete = true } label: {
@@ -92,6 +100,57 @@ struct MedicationDetailView: View {
         }
         .sheet(isPresented: $editing) { EditSheet(med: med) }
         .sheet(isPresented: $restocking) { RestockView(med: med) }
+        .sheet(isPresented: $pausing) {
+            PauseSheet(name: med.shownName, current: med.pausedUntil) { service.pause(med, until: $0) }
+        }
+        .alert("Chưa lưu được", isPresented: $resumeFailed) { Button("Đóng", role: .cancel) {} } message: { Text("Thuốc vẫn đang tạm ngưng. Hãy thử lại.") }
+        .sheet(isPresented: $datingBox) {
+            ExpirySheet(current: care.expiries[med.id]) { service.saveExpiry($0, of: med.id) }
+        }
+    }
+
+    // MARK: - Hạn dùng
+
+    private func expiryCard(covered: DayStamp?, today: DayStamp) -> some View {
+        let day = care.expiries[med.id]
+        return Card {
+            Text("Hạn dùng").font(.title2.weight(.bold))
+            if let day {
+                Text("Đến hết ngày \(day.dmy)").font(.title3)
+                if let notice = ExpiryNotice(day, covered: covered, today: today) { ExpiryLabel(notice: notice) }
+            } else {
+                Text("Ghi ngày hết hạn trên hộp, app sẽ nhắc trước 2 tuần.").font(.title3).foregroundStyle(Color.ink2)
+            }
+            SecondaryButton(title: day == nil ? tr("Ghi hạn dùng") : tr("Đổi hạn dùng"), icon: "calendar") { datingBox = true }
+        }
+    }
+
+    // MARK: - Tạm ngưng
+
+    private func pauseCard(_ service: DoseService) -> some View {
+        let until = med.pausedUntil
+        return Card(tint: until == nil ? .white : .lowBg) {
+            Text(tr("title.pause", "Tạm ngưng")).font(.title2.weight(.bold))
+            if let until {
+                Label("Đang tạm ngưng, app không nhắc thuốc này. Uống lại từ ngày \(until.dmy).", systemImage: "pause.circle.fill")
+                    .font(.title3.weight(.bold)).foregroundStyle(Color.lowInk)
+                SecondaryButton(title: tr("Uống lại từ bây giờ"), icon: "play") { resume(service) }
+                SecondaryButton(title: tr("Đổi ngày uống lại"), icon: "calendar") { pausing = true }
+            } else {
+                if let resumedNote { Label(resumedNote, systemImage: "checkmark.circle").font(.title3.weight(.bold)).foregroundStyle(Color.okGreen) }
+                Text("Bác sĩ dặn nghỉ thuốc này vài hôm? Chọn ngày uống lại, tới ngày đó app tự nhắc tiếp.").font(.title3).foregroundStyle(Color.ink2)
+                SecondaryButton(title: tr("Tạm ngưng thuốc này"), icon: "pause") { pausing = true }
+            }
+        }
+    }
+
+    /// Cữ đã tới giờ lúc bấm có thể không được nhắc nữa, nên nói rõ cữ tiếp theo thay vì để người dùng chờ chuông.
+    private func resume(_ service: DoseService) {
+        guard service.pause(med, until: nil) else { resumeFailed = true; return }
+        let snap = service.snapshot()
+        let next = snap.meds.first { $0.id == med.id }.flatMap { snap.nextDose(of: $0, now: .now) }
+        resumedNote = tr("Đã bật nhắc lại.") + (next.map { tr(" Cữ tiếp theo: \($0.slot.title) \(weekdayDayText($0.day, calendar: .current)).") } ?? "")
+        AccessibilityNotification.Announcement(resumedNote!).post()
     }
 
     // MARK: - Khi uống gần nhau
@@ -101,16 +160,16 @@ struct MedicationDetailView: View {
         return Card {
             Text("Khi uống gần nhau").font(.title2.weight(.bold))
             AdaptiveRow {
-                choice("Cảnh báo", on: hours != nil) { med.spacingMinHours = hours ?? Self.defaultSpacingHours }
-                choice("Không cảnh báo", on: hours == nil) { med.spacingMinHours = nil }
+                choice(tr("Cảnh báo"), on: hours != nil) { med.spacingMinHours = hours ?? Self.defaultSpacingHours }
+                choice(tr("Không cảnh báo"), on: hours == nil) { med.spacingMinHours = nil }
             }
             if let hours {
                 let h = Int(hours)
                 Text("Cách ít nhất \(h) giờ").font(.title3.weight(.semibold))
                 HStack(spacing: 16) {
-                    StepSquare(icon: "minus", label: "Bớt một giờ", enabled: h > 1) { med.spacingMinHours = Double(h - 1) }
+                    StepSquare(icon: "minus", label: tr("Bớt một giờ"), enabled: h > 1) { med.spacingMinHours = Double(h - 1) }
                     Text("\(h) giờ").font(.title.weight(.bold)).frame(maxWidth: .infinity)
-                    StepSquare(icon: "plus", label: "Thêm một giờ", enabled: h < 12) { med.spacingMinHours = Double(h + 1) }
+                    StepSquare(icon: "plus", label: tr("Thêm một giờ"), enabled: h < 12) { med.spacingMinHours = Double(h + 1) }
                 }
             }
         }
@@ -145,11 +204,10 @@ struct MedicationDetailView: View {
 
     /// "Thứ Năm 15/10 · Sáng · 12:20"
     static func historyLine(_ r: IntakeRecord) -> String {
-        let weekdays = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"]
         let cal = Calendar.current
-        let c = cal.dateComponents([.weekday, .day, .month], from: r.takenAt)
+        let c = cal.dateComponents([.weekday], from: r.takenAt)
         let slot = Slot(rawValue: r.slotRaw)?.title ?? ""
-        return "\(weekdays[c.weekday! - 1]) \(c.day!)/\(c.month!) · \(slot) · \(hmm(r.takenAt))"
+        return "\(DayRule.weekdayName(c.weekday!)) \(DayStamp(r.takenAt, calendar: cal).dm) · \(slot) · \(hmm(r.takenAt))"
     }
 }
 
@@ -161,6 +219,7 @@ private struct EditSheet: View {
     @State private var name: String
     @State private var note: String
     @State private var doses: [Slot: Int]
+    @State private var rule: DayRule?
     /// Đang hỏi cữ mới bắt đầu từ khi nào; `askedAt` là lúc bấm "Lưu".
     @State private var question: AddedSlotQuestion?
     @State private var askedAt = Date.now
@@ -171,6 +230,7 @@ private struct EditSheet: View {
         _note = State(initialValue: med.note ?? "")
         let plan = med.plan(calendar: .current, times: AppSettings.load().times)
         _doses = State(initialValue: Dictionary(uniqueKeysWithValues: plan.slots.map { ($0, plan.pills(at: $0)) }))
+        _rule = State(initialValue: med.rule)
     }
 
     var body: some View {
@@ -185,13 +245,16 @@ private struct EditSheet: View {
                 TextField("Tên thuốc", text: $name)
                     .font(.title2.weight(.semibold)).padding(16).frame(minHeight: 60)
                     .background(Color.field, in: RoundedRectangle(cornerRadius: 16))
+                MedicineWarnings(name: name, person: med.person, editing: med.id)
+                Text("Uống ngày nào?").font(.title3).foregroundStyle(Color.ink2)
+                DayRulePicker(rule: $rule)
                 Text("Uống vào cữ nào?").font(.title3).foregroundStyle(Color.ink2)
                 SlotDosePicker(doses: $doses)
                 if doses.isEmpty { Text("Chưa chọn cữ nào.").font(.title3).foregroundStyle(Color.danger) }
                 NoteField(note: $note)
-                BigButton(title: "Lưu", action: trySave)
-                .disabled(doses.isEmpty)
-                LinkButton(title: "Huỷ") { dismiss() }
+                BigButton(title: tr("Lưu"), action: trySave)
+                .disabled(doses.isEmpty || rule?.isValid == false)
+                LinkButton(title: tr("Huỷ")) { dismiss() }
             }
             .padding(.horizontal, 16)
         }
@@ -204,7 +267,7 @@ private struct EditSheet: View {
         } message: { Text($0.message) }
     }
 
-    private var newDoses: [String: Int] { Dictionary(uniqueKeysWithValues: doses.map { ($0.key.rawValue, $0.value) }) }
+    private var newDoses: [String: Int] { DayRule.schedule(doses, rule) }
 
     private func trySave() {
         askedAt = .now

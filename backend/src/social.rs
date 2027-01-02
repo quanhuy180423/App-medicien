@@ -274,23 +274,33 @@ pub async fn view(State(s): State<Arc<AppState>>, headers: HeaderMap, Path(id): 
     let records = coll(&s.db, "records");
     let of = |kind: &str| doc! {"account_id": owner, "kind": kind, "deleted": {"$ne": true}};
 
-    // Mỗi đợt: (`endDate`, `plannedDoses`).
-    let courses: HashMap<String, (Option<f64>, Option<i64>)> = find_all(&records, of("course"))
+    // Mỗi đợt: (`endDate`, `plannedDoses`, nhóm thuốc).
+    let courses: HashMap<String, (Option<f64>, Option<i64>, Option<String>)> = find_all(&records, of("course"))
         .await?
         .iter()
         .map(|c| {
-            let data = pick(c, &["endDate", "plannedDoses"]);
+            let data = pick(c, &["endDate", "plannedDoses", "prescriptionID"]);
             let end = data.get("endDate").and_then(Value::as_f64);
-            (c.get_str("id").unwrap_or_default().to_owned(), (end, data.get("plannedDoses").and_then(Value::as_i64)))
+            (c.get_str("id").unwrap_or_default().to_owned(), (end, data.get("plannedDoses").and_then(Value::as_i64), data.get("prescriptionID").and_then(Value::as_str).map(str::to_owned)))
+        })
+        .collect();
+    // Nhiều người dùng chung máy: chỉ lấy tên người uống của nhóm thuốc, không lấy tên nhóm (hay là tên bệnh).
+    let people: HashMap<String, String> = find_all(&records, of("prescription"))
+        .await?
+        .iter()
+        .filter_map(|p| {
+            let who = pick(p, &["person"]).get("person")?.as_str().filter(|w| !w.is_empty())?.to_owned();
+            Some((p.get_str("id").ok()?.to_owned(), who))
         })
         .collect();
     let mut meds: Vec<Map<String, Value>> = find_all(&records, of("medication"))
         .await?
         .iter()
         .filter_map(|r| {
-            let mut m = pick(r, &["courseID", "name", "slotDoses", "pastDoses", "totalPills", "startDate"]);
+            let mut m = pick(r, &["courseID", "name", "slotDoses", "pastDoses", "totalPills", "startDate", "prescriptionID"]);
+            let group = m.remove("prescriptionID");
             // Thuốc không có đợt thì app coi là đã ngưng; đợt kết thúc trước cửa sổ thì không còn gì để hiện.
-            let (end, planned) = *courses.get(m.get("courseID")?.as_str()?)?;
+            let (end, planned, course_group) = courses.get(m.get("courseID")?.as_str()?)?.clone();
             if end.is_some_and(|e| e < ended_before as f64) {
                 return None;
             }
@@ -299,6 +309,10 @@ pub async fn view(State(s): State<Arc<AppState>>, headers: HeaderMap, Path(id): 
             }
             if let Some(p) = planned {
                 m.insert("plannedDoses".into(), json!(p));
+            }
+            // Cùng thứ tự với app (`Medication.person`): nhóm ghi ở thuốc trước, rồi tới nhóm của đợt.
+            if let Some(who) = group.as_ref().and_then(Value::as_str).or(course_group.as_deref()).and_then(|g| people.get(g)) {
+                m.insert("person".into(), json!(who));
             }
             m.insert("id".into(), json!(r.get_str("id").unwrap_or_default()));
             Some(m)

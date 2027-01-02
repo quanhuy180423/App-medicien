@@ -47,7 +47,7 @@ public struct SpokenMed: Equatable, Sendable {
             blocks.append("App chưa nhắc được nửa viên.")
         }
         if t.contains(#/ (?:cách (?:\d+ )?ngày|cách nhật|mỗi [2-9] ngày|(?:[2-9]|\d\d+) ngày (?:uống )?1 lần|(?:mỗi|1|hằng|hàng) tuần (?:uống )?\d+ (?:lần|viên)|thứ (?:\d|hai|ba|tư|năm|sáu|bảy)|chủ nhật) /#) {
-            blocks.append("App chỉ nhắc hằng ngày, chưa nhắc được cách ngày hay theo thứ trong tuần.")
+            blocks.append("Thuốc không uống mỗi ngày: hãy tự chọn ngày và cữ ở bước 2.")
         }
         if t.contains(#/ \d+ (?:ml|muỗng|thìa|giọt|ống|gói) /#) { blocks.append("App chỉ đếm thuốc theo viên.") }
         if t.contains(#/ (?:[1-9] (?:- |đến |tới |hoặc |hay )?[1-9]|\d+[-–]\d+) viên /#) { blocks.append("Câu nói có hai số viên cho một lần uống.") }
@@ -55,7 +55,7 @@ public struct SpokenMed: Equatable, Sendable {
             blocks.append("Câu nói có chỗ sửa lại hoặc bỏ cữ. Hãy nói lại một câu cho rõ.")
         }
         if t.contains(#/ (?:khi|lúc|nếu) (?:nào )?(?:bị |còn |thấy )?(?:sốt|đau|ho|cần|nhức|khó|mệt|ngứa|chóng) /#) {
-            blocks.append("Thuốc chỉ uống khi cần thì không nên đặt nhắc hằng ngày.")
+            blocks.append("Thuốc chỉ uống khi cần thì đừng đặt nhắc ở đây. Hãy ghi ở tab Sức khoẻ, mục Thuốc khi cần.")
         }
         if Set(w.indices.filter { slot(w, $0) == .toi }.map { w[$0] }).count > 1 {
             blocks.append("App chỉ có 3 cữ Sáng, Trưa, Tối, chưa tách được chiều và tối.")

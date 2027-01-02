@@ -7,6 +7,8 @@ import SwiftData
 
 struct PrescriptionData: Codable {
     var name: String
+    /// "" = chủ máy; vắng (bản app cũ gửi) thì giữ người đang ghi trên máy.
+    var person: String?
     var startDate: Date
     var createdAt: Date
 }
@@ -29,12 +31,14 @@ struct MedicationData: Codable {
     var name: String?
     var photo: Data?
     var slotDoses: [String: Int]
-    /// Vắng ở bản app cũ: khi kéo về thì giữ lịch sử đang có trên máy.
+    /// Vắng ở bản app cũ: khi kéo về thì giữ lịch sử đang có trên máy. Bản này luôn gửi, kể cả rỗng: bỏ trống thì máy kia
+    /// không biết đã huỷ tạm ngưng và im lặng tới hết hạn.
     var pastDoses: [PastDoses]?
     var totalPills: Int
     var startDate: Date
     var spacingMinHours: Double?
     /// Rỗng là không có lời dặn; vắng ở bản app cũ, khi kéo về thì giữ lời dặn đang có trên máy.
+    /// ponytail: bản app chưa biết trường này mà đã phát hành thì máy cập nhật sau phải đọc lại như `knowsPeople`.
     var note: String?
 }
 
@@ -44,6 +48,7 @@ struct IntakeData: Codable {
     var slotRaw: String
     var takenAt: Date
     var pills: Int
+    var medName: String?
 }
 
 struct SnoozeData: Codable {
@@ -58,6 +63,13 @@ struct SkipData: Codable {
     var at: Date
 }
 
+struct CareData: Codable {
+    var typeRaw: String
+    var at: Date
+    /// JSON của `CarePayload`, server không đọc bên trong.
+    var payload: Data
+}
+
 /// Mọi bản ghi có id trên máy, tra theo `SyncRef` và theo `persistentModelID` (cho lịch sử thay đổi).
 struct LocalRecords {
     var models: [SyncRef: any PersistentModel] = [:]
@@ -70,6 +82,7 @@ struct LocalRecords {
         add(try context.fetch(FetchDescriptor<IntakeRecord>()), .intakeRecord) { $0.syncID }
         add(try context.fetch(FetchDescriptor<DoseSnooze>()), .doseSnooze) { $0.syncID }
         add(try context.fetch(FetchDescriptor<SkipRecord>()), .skipRecord) { $0.syncID }
+        add(try context.fetch(FetchDescriptor<CareRecord>()), .careRecord) { $0.syncID }
     }
 
     private mutating func add<T: PersistentModel>(_ rows: [T], _ kind: SyncKind, _ id: (T) -> UUID?) {
@@ -87,7 +100,7 @@ struct LocalRecords {
     func data(_ ref: SyncRef) throws -> JSONValue? {
         switch models[ref] {
         case let p as Prescription:
-            return try JSONValue(encoding: PrescriptionData(name: p.name, startDate: p.startDate, createdAt: p.createdAt))
+            return try JSONValue(encoding: PrescriptionData(name: p.name, person: p.person ?? "", startDate: p.startDate, createdAt: p.createdAt))
         case let c as Course:
             return try JSONValue(encoding: CourseData(prescriptionID: c.group?.syncID, startDate: c.startDate, endDate: c.endDate,
                                                       endReasonRaw: c.endReasonRaw, autoClosed: c.autoClosed, rating: c.rating, note: c.note,
@@ -95,17 +108,20 @@ struct LocalRecords {
         case let m as Medication:
             return try JSONValue(encoding: MedicationData(prescriptionID: m.prescription?.syncID, courseID: m.course?.id, name: m.name,
                                                           photo: m.photo, slotDoses: m.slotDoses.mapValues { max($0, 0) },
-                                                          pastDoses: m.pastDoses.isEmpty ? nil : m.pastDoses.map {
+                                                          pastDoses: m.pastDoses.map {
                                                               PastDoses(until: $0.until, slotDoses: $0.slotDoses.mapValues { max($0, 0) })
                                                           },
                                                           totalPills: max(m.totalPills, 0), startDate: m.startDate,
                                                           spacingMinHours: m.spacingMinHours, note: m.note ?? ""))
         case let r as IntakeRecord:
-            return try JSONValue(encoding: IntakeData(medID: r.medID, dayID: r.dayID, slotRaw: r.slotRaw, takenAt: r.takenAt, pills: max(r.pills, 0)))
+            return try JSONValue(encoding: IntakeData(medID: r.medID, dayID: r.dayID, slotRaw: r.slotRaw, takenAt: r.takenAt, pills: max(r.pills, 0),
+                                                      medName: r.medName))
         case let s as DoseSnooze:
             return try JSONValue(encoding: SnoozeData(dayID: s.dayID, slotRaw: s.slotRaw, until: s.until))
         case let s as SkipRecord:
             return try JSONValue(encoding: SkipData(dayID: s.dayID, slotRaw: s.slotRaw, at: s.at))
+        case let c as CareRecord:
+            return try JSONValue(encoding: CareData(typeRaw: c.typeRaw, at: c.at, payload: c.payload))
         default:
             return nil
         }
@@ -119,13 +135,26 @@ enum SyncStore {
     /// Tác giả giao dịch áp dụng từ server; lịch sử của tác giả này không đẩy lại.
     static let author = "sync"
 
+    static let cardRef = SyncRef(.careRecord, EmergencyCard.recordID.uuidString)
+
+    static func mergeCard(server: JSONValue, local: JSONValue) throws -> JSONValue {
+        let theirs = try server.decode(CareData.self)
+        var mine = try local.decode(CareData.self)
+        let card = EmergencyCard.merged(server: try JSONDecoder().decode(EmergencyCard.self, from: theirs.payload),
+                                        local: try JSONDecoder().decode(EmergencyCard.self, from: mine.payload))
+        mine.payload = try JSONEncoder().encode(card)
+        return try JSONValue(encoding: mine)
+    }
+
     /// Bản ghi từ bản cũ (chưa có id) được cấp id một lần; chạy lại không đổi gì nên không nhân đôi (AC-33).
     static func assignMissingIDs(_ context: ModelContext) {
-        do {
-            let n = try fill(context, \Prescription.syncID) + fill(context, \IntakeRecord.syncID)
-                + fill(context, \DoseSnooze.syncID) + fill(context, \SkipRecord.syncID)
-            if n > 0 { try context.save() }
-        } catch { DoseService.report("assignMissingIDs failed", error) }
+        do { try fillMissingIDs(context) } catch { DoseService.report("assignMissingIDs failed", error) }
+    }
+
+    static func fillMissingIDs(_ context: ModelContext) throws {
+        let n = try fill(context, \Prescription.syncID) + fill(context, \IntakeRecord.syncID)
+            + fill(context, \DoseSnooze.syncID) + fill(context, \SkipRecord.syncID)
+        if n > 0 { try context.save() }
     }
 
     private static func fill<T: PersistentModel>(_ context: ModelContext, _ id: ReferenceWritableKeyPath<T, UUID?>) throws -> Int {
@@ -170,6 +199,7 @@ enum SyncStore {
         case let d as DefaultHistoryDelete<IntakeRecord>: return ref(.intakeRecord, d.tombstone[\.syncID])
         case let d as DefaultHistoryDelete<DoseSnooze>: return ref(.doseSnooze, d.tombstone[\.syncID])
         case let d as DefaultHistoryDelete<SkipRecord>: return ref(.skipRecord, d.tombstone[\.syncID])
+        case let d as DefaultHistoryDelete<CareRecord>: return ref(.careRecord, d.tombstone[\.syncID])
         default: return nil
         }
     }
@@ -209,6 +239,7 @@ enum SyncStore {
             let p = existing as? Prescription ?? insert(Prescription(name: d.name, startDate: d.startDate, createdAt: d.createdAt), context)
             p.syncID = id
             p.name = d.name
+            if let person = d.person { p.person = People.clean(person) }
             p.startDate = d.startDate
             p.createdAt = d.createdAt
             return p
@@ -245,7 +276,7 @@ enum SyncStore {
             // Chỉ thêm (Sync.action không bao giờ trả update cho loại này).
             let d = try data.decode(IntakeData.self)
             guard let key = DoseService.key(dayID: d.dayID, slotRaw: d.slotRaw) else { throw SyncError.status(400) }
-            let r = insert(IntakeRecord(medID: d.medID, key: key, takenAt: d.takenAt, pills: d.pills), context)
+            let r = insert(IntakeRecord(medID: d.medID, key: key, takenAt: d.takenAt, pills: d.pills, medName: d.medName), context)
             r.syncID = id
             r.fromSync = true
             return r
@@ -261,6 +292,11 @@ enum SyncStore {
             let s = existing as? SkipRecord ?? insert(SkipRecord(key: key, at: d.at), context)
             (s.syncID, s.dayID, s.slotRaw, s.at) = (id, d.dayID, d.slotRaw, d.at)
             return s
+        case .careRecord:
+            let d = try data.decode(CareData.self)
+            let c = existing as? CareRecord ?? insert(CareRecord(id: id, typeRaw: d.typeRaw, at: d.at, payload: d.payload), context)
+            (c.typeRaw, c.at, c.payload) = (d.typeRaw, d.at, d.payload)
+            return c
         case .slotTimes:
             throw SyncError.status(400)
         }
